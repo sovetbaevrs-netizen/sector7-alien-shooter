@@ -1,8 +1,10 @@
 <resources>
-    <style name="Theme.OrbitStrike" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#03060f</item>
-        <item name="android:statusBarColor">#03060f</item>
-        <item name="android:navigationBarColor">#03060f</item>
+    <style name="Theme.OrbitStrike.Base" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/sector_dark</item>
+        <item name="android:statusBarColor">@color/sector_dark</item>
+        <item name="android:navigationBarColor">@color/sector_dark</item>
         <item name="android:windowFullscreen">true</item>
     </style>
+    <color name="sector_dark">#060e0d</color>
+    <style name="Theme.OrbitStrike" parent="Theme.OrbitStrike.Base" />
 </resources>

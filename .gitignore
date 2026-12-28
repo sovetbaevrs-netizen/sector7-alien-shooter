@@ -12,3 +12,6 @@ app/build/
 *.aab
 *.jks
 *.keystore
+
+.kotlin/
+__pycache__/

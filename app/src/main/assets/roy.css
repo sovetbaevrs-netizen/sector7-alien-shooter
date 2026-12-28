@@ -1,0 +1,54 @@
+:root { --lime:#c4fa0b; --ink:#060e0d; color-scheme:dark }
+button { touch-action:manipulation; cursor:pointer }
+button:disabled { opacity:.45 }
+button:active:not(:disabled) { filter:brightness(.82) }
+button:focus-visible { outline:2px solid var(--lime) }
+[hidden],.hidden { display:none !important }
+#splash { position:fixed; inset:0; background:#060e0d; z-index:100; display:flex; align-items:center; justify-content:center; flex-direction:column; animation:fade .25s .95s forwards }
+#splash img { width:min(42vw,190px); mix-blend-mode:lighten }
+#splash b { color:white; font:italic 900 34px Arial,sans-serif; letter-spacing:3px }
+#splash i { width:116px; height:3px; margin-top:22px; background:var(--lime); transform-origin:left; animation:load .85s ease-out }
+@keyframes fade { to {opacity:0;visibility:hidden} }
+@keyframes load { from { transform:scaleX(0) } }
+#notice { position:fixed; z-index:120; left:50%; top:14%; transform:translateX(-50%); width:max-content; max-width:94%; padding:12px 18px; font-size:13px; font-weight:bold; color:var(--lime); background:#17231e; border:1px solid #536a38; border-radius:12px }
+body.is-android .game-shell { max-width:580px!important; margin:auto!important }
+body:not(.battle) :is(#weaponBar,.hud-bar),body.battle #bottomNav { display:none!important }
+#bottomNav { display:grid; grid-template-columns:repeat(5,1fr); background:#0c1513; border-top:1px solid #26382f; padding-bottom:env(safe-area-inset-bottom) }
+#bottomNav button { display:grid; place-items:center; gap:5px; min-width:0; height:68px; padding:10px 0; color:#acbeb6; border-top:2px solid transparent; font-size:clamp(9px,2.85vw,12px); font-weight:650; line-height:1.2 }
+#bottomNav svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+#bottomNav [aria-current=page] { color:var(--lime); background:linear-gradient(#b8fa0015,transparent); border-color:var(--lime) }
+#menuOverlay { background:linear-gradient(#06110fee, #06100aa0 42%, #06110ff5 90%); overflow-y:auto; gap:10px; padding:20px 16px }
+#menuOverlay > * { flex-shrink:0 }
+#menuOverlay > :first-child { font-size:14px }
+#menuOverlay > :last-child { width:100%; max-width:440px; padding-bottom:10px }
+.brand { background:radial-gradient(ellipse,#9bea001b,transparent 69%); width:100%; padding:14px 0 }
+.brand h1 { font-family:Arial,sans-serif; font-size:clamp(56px,19vw,96px); font-style:italic; font-weight:1000; letter-spacing:-.07em; line-height:1; color:white }
+.brand em { color:var(--lime) }
+#mission { display:block; text-transform:uppercase; font:700 12px/1.4 monospace; color:#d4e9d8; letter-spacing:.15em; margin-top:14px }
+#menuOverlay [aria-pressed=true],#playBtn { background:var(--lime); color:#0b1506 }
+#menuOverlay #nightmareBtn[aria-pressed=true] { background:#be123c; color:white }
+#playBtn { font-size:18px; min-height:54px }
+#menuOverlay .grid button { min-height:46px; font-size:clamp(10px,3vw,13px) }
+.panel { position:absolute; inset:0; z-index:35; background:linear-gradient(150deg,#14261f,#060e0d 65%); overflow-y:auto; padding:22px 16px }
+.panel h2 { font-size:24px; font-weight:850; margin:6px 0 20px; color:white }
+.panel button { display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; min-height:52px; border-radius:12px; padding:12px; background:#13241e; border:1px solid #263c32; font-size:14px; font-weight:600; margin:8px 0 }
+.panel b,.panel button::after { color:var(--lime) }
+#bonusOverlay button::after { content:'›'; font-size:22px; line-height:1 }
+.panel p,.panel small { display:block; font-size:12px; color:#9db0a6; line-height:1.6; margin-top:18px }
+#gameCanvas,#gadgetBar,#gadgetBar button { touch-action:none }
+#shopBody button,#medalsList button { min-height:36px; min-width:36px }
+[id^=close] { min-height:34px; min-width:34px }
+#shopOverlay,#leadersOverlay,#medalsOverlay { background:#09130ffb }
+@media(max-height:620px) {
+  .brand { padding:0 } .brand h1 {font-size:46px}
+  #menuOverlay { padding:12px } #bottomNav button { height:56px; gap:3px; padding:6px 0 }
+  .panel {padding:12px} .panel button {min-height:43px; margin:6px 0; padding:9px}
+  body.is-android #gadgetBar {gap:5px!important}
+  body.is-android #gadgetBar button { padding:8px!important }
+}
+.brand h1 { letter-spacing:-.035em }
+#shopOverlay [data-stab] {background:#1d2824;color:#d3ded9}
+#shopOverlay [data-stab].selected-tab {background:var(--lime);color:#08110a}
+#tutorialToast {top:78px;right:12px}
+#menuOverlay > :first-child {max-width:440px}
+@media(max-width:350px) {body.is-android .hud-bar {font-size:11px!important;padding-inline:6px!important} .hud-bar .gap-2{gap:4px}}

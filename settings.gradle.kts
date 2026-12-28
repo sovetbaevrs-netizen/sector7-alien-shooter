@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "OrbitStrike3D"
+rootProject.name = "ROY7"
 include(":app")

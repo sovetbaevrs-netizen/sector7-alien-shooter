@@ -58,6 +58,16 @@ class OrbitAdManager(
             if (v) hideBanner()
         }
 
+    private var destroyed = false
+
+    fun destroy() {
+        destroyed = true
+        ProcessLifecycleOwner.get().lifecycle.removeObserver(this)
+        mainHandler.removeCallbacksAndMessages(null)
+        bannerView?.destroy()
+        bannerView = null
+    }
+
     fun initialize() {
         MobileAds.initialize(appContext) {
             analytics.logEvent("ad_sdk_initialized", mapOf("debug" to isDebug))
@@ -73,6 +83,7 @@ class OrbitAdManager(
     fun onRunFinished() { runsCompleted += 1 }
 
     private fun loadInterstitial() {
+        if (destroyed) return
         if (isAdsRemoved || interstitialAd != null) return
         InterstitialAd.load(
             appContext, AdUnitIds.interstitial(isDebug), AdRequest.Builder().build(),
@@ -117,6 +128,7 @@ class OrbitAdManager(
     }
 
     private fun loadRewarded() {
+        if (destroyed) return
         if (rewardedAd != null) return
         RewardedAd.load(
             appContext, AdUnitIds.rewarded(isDebug), AdRequest.Builder().build(),
@@ -164,6 +176,7 @@ class OrbitAdManager(
     }
 
     private fun loadAppOpen() {
+        if (destroyed) return
         if (isAdsRemoved || appOpenAd != null) return
         AppOpenAd.load(
             appContext, AdUnitIds.appOpen(isDebug), AdRequest.Builder().build(),
@@ -185,6 +198,7 @@ class OrbitAdManager(
         if (isAdsRemoved || showingFullScreen || runsCompleted == 0) return
         val bgSec = (System.currentTimeMillis() - bgAtMs) / 1000L
         if (bgAtMs == 0L || bgSec < config.appOpenMinBgSec) return
+        bgAtMs = 0L
         val ad = appOpenAd ?: return loadAppOpen()
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() { showingFullScreen = true }
@@ -216,6 +230,7 @@ class OrbitAdManager(
     }
 
     private fun retry(attempt: Int, fn: () -> Unit) {
+        if (destroyed) return
         mainHandler.postDelayed(fn, (min(64.0, 2.0.pow(attempt.toDouble())) * 1000L).toLong())
     }
 }

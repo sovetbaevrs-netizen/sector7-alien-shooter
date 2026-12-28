@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.OrbitStrike" parent="Theme.OrbitStrike.Base">
+        <item name="android:windowSplashScreenBackground">@color/sector_dark</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/seven</item>
+    </style>
+</resources>

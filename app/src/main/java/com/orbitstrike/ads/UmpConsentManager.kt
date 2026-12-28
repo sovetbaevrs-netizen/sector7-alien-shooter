@@ -18,12 +18,12 @@ object UmpConsentManager {
             params,
             {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
-                    onComplete()
+                    if (consentInfo.canRequestAds()) onComplete()
                 }
             },
             {
                 // При ошибке сети не блокируем запуск игры
-                onComplete()
+                if (consentInfo.canRequestAds()) onComplete()
             }
         )
     }

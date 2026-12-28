@@ -4,81 +4,103 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.webkit.JavascriptInterface
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
+import android.widget.LinearLayout
+import com.orbitstrike.ads.*
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.LinearLayout
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.orbitstrike.ads.AdAnalyticsListener
-import com.orbitstrike.ads.OrbitAdManager
-import com.orbitstrike.ads.UmpConsentManager
 
 class MainActivity : AppCompatActivity() {
+    private lateinit var game: WebView
 
-    private lateinit var webView: WebView
     private lateinit var bannerContainer: FrameLayout
-    private lateinit var adManager: OrbitAdManager
+    private var adManager: OrbitAdManager? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Full-screen immersive dark UI (including display cutout / notch area)
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-            window.attributes = window.attributes.apply {
-                layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-            }
-        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        hideSystemBars()
-
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#03060f"))
+        val frame = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
+            val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+            view.setPadding(cutout.left, cutout.top, cutout.right, cutout.bottom)
+            insets
         }
-
-        webView = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
-            )
-            setBackgroundColor(Color.parseColor("#03060f"))
+        game = WebView(this).apply {
+            setBackgroundColor(Color.rgb(7, 10, 9))
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
+                allowFileAccess = false
+                allowContentAccess = false
+                blockNetworkLoads = true
                 mediaPlaybackRequiresUserGesture = false
-                cacheMode = WebSettings.LOAD_DEFAULT
-                useWideViewPort = true
-                loadWithOverviewMode = true
             }
-            webViewClient = WebViewClient()
-            webChromeClient = WebChromeClient()
-            addJavascriptInterface(AndroidAdsBridge(), "AndroidAds")
-        }
-
-        bannerContainer = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
             }
-            setBackgroundColor(Color.parseColor("#070e21"))
-            visibility = View.VISIBLE
         }
+        frame.addView(game, LinearLayout.LayoutParams(-1, 0, 1f))
+        bannerContainer = FrameLayout(this).apply { visibility = View.GONE }
+        frame.addView(bannerContainer, LinearLayout.LayoutParams(-1, -2))
+        if (BuildConfig.ADS_ENABLED) {
+            game.addJavascriptInterface(AndroidAdsBridge(), "AndroidAds")
+            UmpConsentManager.requestConsent(this) {
+                if (!isFinishing && !isDestroyed) setupAds()
+            }
+        }
+        setContentView(frame)
+        game.loadUrl("file:///android_asset/index.html")
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                game.evaluateJavascript("window.handleBack?.()") { consumed ->
+                    if (consumed != "true" && !isDestroyed) finish()
+                }
+            }
+        })
+    }
 
-        root.addView(webView)
-        root.addView(bannerContainer)
-        setContentView(root)
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            WindowInsetsControllerCompat(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
 
+    override fun onPause() {
+        game.evaluateJavascript("window.backgroundGame?.()", null)
+        game.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        game.onResume()
+        adManager?.maybeShowAppOpen(this)
+        game.evaluateJavascript("window.foregroundGame?.()", null)
+    }
+
+    override fun onDestroy() {
+        adManager?.destroy()
+        (game.parent as? LinearLayout)?.removeView(game)
+        game.destroy()
+        super.onDestroy()
+    }
+
+    private fun setupAds() {
+        if (adManager != null) return
         adManager = OrbitAdManager(
             context = this,
             isDebug = BuildConfig.DEBUG,
@@ -91,49 +113,25 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         )
-        UmpConsentManager.requestConsent(this) {
-            runOnUiThread {
-                adManager.initialize()
-                adManager.attachBanner(this, bannerContainer)
-            }
-        }
-
-        webView.loadUrl("file:///android_asset/index.html")
-    }
-
-    override fun onResume() {
-        super.onResume()
-        hideSystemBars()
-        webView.onResume()
-        adManager.maybeShowAppOpen(this)
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) hideSystemBars()
-    }
-
-    private fun hideSystemBars() {
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-    }
-
-    override fun onPause() {
-        webView.onPause()
-        super.onPause()
+        adManager?.initialize()
+        adManager?.attachBanner(this, bannerContainer)
+        game.evaluateJavascript("window.syncBanner?.()", null)
     }
 
     inner class AndroidAdsBridge {
         @JavascriptInterface
         fun showRewarded(placement: String) {
             runOnUiThread {
-                adManager.showRewarded(
+                val manager = adManager
+                if (manager == null) {
+                    game.evaluateJavascript("window.__onAdRewardCancelled?.()", null)
+                    return@runOnUiThread
+                }
+                manager.showRewarded(
                     activity = this@MainActivity,
                     placement = placement,
-                    onEarned = { webView.evaluateJavascript("window.__onAdRewardEarned && window.__onAdRewardEarned();", null) },
-                    onCancelled = { webView.evaluateJavascript("window.__onAdRewardCancelled && window.__onAdRewardCancelled();", null) }
+                    onEarned = { game.evaluateJavascript("window.__onAdRewardEarned && window.__onAdRewardEarned();", null) },
+                    onCancelled = { game.evaluateJavascript("window.__onAdRewardCancelled && window.__onAdRewardCancelled();", null) }
                 )
             }
         }
@@ -141,15 +139,20 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun maybeShowInterstitial(placement: String) {
             runOnUiThread {
-                adManager.maybeShowInterstitial(this@MainActivity, placement) {
-                    webView.evaluateJavascript("window.__onInterstitialClosed && window.__onInterstitialClosed();", null)
+                val manager = adManager
+                if (manager == null) {
+                    game.evaluateJavascript("window.__onInterstitialClosed?.()", null)
+                    return@runOnUiThread
+                }
+                manager.maybeShowInterstitial(this@MainActivity, placement) {
+                    game.evaluateJavascript("window.__onInterstitialClosed && window.__onInterstitialClosed();", null)
                 }
             }
         }
 
         @JavascriptInterface
         fun maybeShowAppOpen() {
-            runOnUiThread { adManager.maybeShowAppOpen(this@MainActivity) }
+            runOnUiThread { adManager?.maybeShowAppOpen(this@MainActivity) }
         }
 
         @JavascriptInterface
@@ -157,9 +160,9 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 if (visible) {
                     bannerContainer.visibility = View.VISIBLE
-                    adManager.showBanner()
+                    adManager?.showBanner()
                 } else {
-                    adManager.hideBanner()
+                    adManager?.hideBanner()
                     bannerContainer.visibility = View.GONE
                 }
             }
@@ -167,17 +170,8 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun onRunFinished() {
-            runOnUiThread { adManager.onRunFinished() }
+            runOnUiThread { adManager?.onRunFinished() }
         }
 
-        @JavascriptInterface
-        fun buyRemoveAds() {
-            // TODO: подключить Google Play Billing Library
-            runOnUiThread {
-                adManager.isAdsRemoved = true
-                bannerContainer.visibility = View.GONE
-                Log.i("OrbitBilling", "Remove Ads активирован (подключи Play Billing для прода)")
-            }
-        }
     }
 }
