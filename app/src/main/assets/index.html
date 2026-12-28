@@ -15,8 +15,22 @@
     .glass { background: rgba(7, 12, 10, 0.90); backdrop-filter: blur(8px); }
     body.is-android .demo-sidebar { display: none !important; }
     body.is-android .android-header { display: none !important; }
-    body.is-android .main-wrap { padding: 0 !important; max-width: 100% !important; }
-    body.is-android .game-shell { max-width: 100vw !important; border-radius: 0 !important; border: none !important; }
+    html, body.is-android { height: 100%; overflow: hidden; }
+    body.is-android .main-wrap { padding: 0 !important; margin: 0 !important; max-width: 100% !important; height: 100dvh; height: 100vh; display: flex; flex-direction: column; }
+    body.is-android .game-grid { display: flex !important; flex: 1; min-height: 0; width: 100%; margin: 0 !important; }
+    body.is-android .game-col { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; }
+    body.is-android .game-shell { max-width: 100vw !important; width: 100% !important; height: 100% !important; flex: 1; min-height: 0; border-radius: 0 !important; border: none !important; box-shadow: none !important; }
+    body.is-android .canvas-wrap { aspect-ratio: auto !important; flex: 1 1 auto !important; min-height: 0 !important; width: 100% !important; }
+    body.is-android .hud-bar { padding: 10px 12px !important; font-size: 13px !important; padding-top: max(10px, env(safe-area-inset-top)) !important; }
+    body.is-android #weaponBar { padding-bottom: env(safe-area-inset-bottom); }
+    body.is-android #weaponBar button { min-width: 84px !important; padding: 14px 8px !important; font-size: 13px !important; }
+    body.is-android #gadgetBar { bottom: 14px !important; right: 12px !important; gap: 10px !important; }
+    body.is-android #gadgetBar button { min-width: 82px !important; padding: 12px 14px !important; font-size: 15px !important; border-radius: 14px !important; border-width: 2px !important; }
+    body.is-android #pauseBtn { min-width: 44px !important; min-height: 40px !important; font-size: 18px !important; border-radius: 10px !important; }
+    #joystick { touch-action: none; }
+    #joyBase { width: 132px; height: 132px; border-radius: 9999px; background: radial-gradient(circle, rgba(132,204,22,0.10) 0%, rgba(0,0,0,0.55) 70%); border: 2px solid rgba(163,230,53,0.45); box-shadow: 0 0 18px rgba(132,204,22,0.18), inset 0 0 22px rgba(0,0,0,0.6); position: relative; }
+    #joyKnob { width: 58px; height: 58px; border-radius: 9999px; position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: radial-gradient(circle at 35% 30%, #d9f99d, #65a30d 60%, #365314); border: 2px solid rgba(217,249,157,0.85); box-shadow: 0 4px 14px rgba(0,0,0,0.6), 0 0 14px rgba(132,204,22,0.45); pointer-events: none; }
+    #joystick.active #joyBase { border-color: rgba(190,242,100,0.85); }
   </style>
 </head>
 <body class="antialiased">
@@ -35,15 +49,15 @@
         <button id="appOpenTestBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">App Open</button>
         <button id="trackBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer" title="Переключить трек">🎵 Авто</button>
         <button id="soundToggle" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">🔊</button>
-        <button id="removeAdsBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold cursor-pointer">No Ads · \$2.99</button>
+        <button id="removeAdsBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold cursor-pointer">No Ads · $2.99</button>
       </div>
     </header>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <div class="lg:col-span-6 flex flex-col items-center">
+    <div class="game-grid grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="game-col lg:col-span-6 flex flex-col items-center">
         <div class="game-shell w-full max-w-[460px] rounded-2xl border border-emerald-500/30 bg-[#0b100e] shadow-[0_0_45px_rgba(16,185,129,0.16)] overflow-hidden flex flex-col">
           <!-- HUD -->
-          <div class="px-2.5 py-2 flex items-center justify-between border-b border-emerald-500/20 text-[11px] bg-[#0d1411]">
+          <div class="hud-bar px-2.5 py-2 flex items-center justify-between border-b border-emerald-500/20 text-[11px] bg-[#0d1411]">
             <div class="flex items-center gap-2">
               <div class="flex items-center gap-1">
                 <span class="text-rose-400 font-bold">HP</span>
@@ -57,18 +71,18 @@
             </div>
             <div class="flex items-center gap-2">
               <span id="fpsBadge" class="font-mono text-[10px] text-emerald-400/80">60</span>
-              <span class="text-amber-400 font-bold tabular-nums">\$<span id="hudMoney">0</span></span>
-              <button id="pauseBtn" class="hidden px-1.5 py-0.5 rounded bg-white/10 border border-white/15 font-bold cursor-pointer">⏸</button>
+              <span class="text-amber-400 font-bold tabular-nums">$<span id="hudMoney">0</span></span>
+              <button id="pauseBtn" class="hidden px-2 py-1 rounded bg-white/10 border border-white/15 font-bold cursor-pointer">⏸</button>
             </div>
           </div>
 
           <!-- Canvas Wrapper -->
-          <div class="relative w-full aspect-[4/5] bg-[#0a0f0d] overflow-hidden">
+          <div class="canvas-wrap relative w-full aspect-[4/5] bg-[#0a0f0d] overflow-hidden">
             <canvas id="gameCanvas" class="w-full h-full"></canvas>
 
             <!-- Mini Radar -->
-            <div id="radarWrap" class="hidden absolute top-2 right-2 w-[70px] h-[70px] rounded-lg border border-emerald-500/40 bg-black/65 overflow-hidden pointer-events-none">
-              <canvas id="radarCanvas" width="70" height="70"></canvas>
+            <div id="radarWrap" class="hidden absolute top-2 right-2 w-[78px] h-[78px] rounded-lg border border-emerald-500/40 bg-black/65 overflow-hidden pointer-events-none">
+              <canvas id="radarCanvas" width="70" height="70" class="w-full h-full"></canvas>
             </div>
 
             <!-- Boss HP -->
@@ -81,17 +95,28 @@
               </div>
             </div>
 
+            <!-- Virtual Joystick (bottom-left) -->
+            <div id="joystick" class="hidden absolute bottom-4 left-4 z-10 select-none" style="padding-bottom: env(safe-area-inset-bottom);">
+              <div id="joyBase">
+                <div id="joyKnob"></div>
+                <span class="absolute top-1 left-1/2 -translate-x-1/2 text-[10px] text-lime-300/60 pointer-events-none">▲</span>
+                <span class="absolute bottom-1 left-1/2 -translate-x-1/2 text-[10px] text-lime-300/60 pointer-events-none">▼</span>
+                <span class="absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] text-lime-300/60 pointer-events-none">◀</span>
+                <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-lime-300/60 pointer-events-none">▶</span>
+              </div>
+            </div>
+
             <!-- Tactical Gadgets -->
-            <div id="gadgetBar" class="hidden absolute bottom-2 right-2 flex flex-col gap-1.5 z-10">
-              <button id="btnDash" class="px-2 py-1.5 rounded-lg bg-black/75 border border-yellow-400/60 text-yellow-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">⚡ <span id="dashCdTxt">OK</span></button>
-              <button id="btnGrenade" class="px-2 py-1.5 rounded-lg bg-black/75 border border-orange-400/50 text-orange-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">💣 <span id="cntGrenade">2</span></button>
-              <button id="btnMedkit" class="px-2 py-1.5 rounded-lg bg-black/75 border border-emerald-400/50 text-emerald-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">✚ <span id="cntMedkit">1</span></button>
-              <button id="btnTurret" class="px-2 py-1.5 rounded-lg bg-black/75 border border-cyan-400/50 text-cyan-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">🔫 <span id="cntTurret">1</span></button>
+            <div id="gadgetBar" class="hidden absolute bottom-3 right-2.5 flex flex-col gap-2 z-10">
+              <button id="btnDash" class="min-w-[74px] px-3 py-2.5 rounded-xl bg-black/80 border-2 border-yellow-400/70 text-yellow-300 text-sm font-extrabold tabular-nums cursor-pointer active:scale-95">⚡ <span id="dashCdTxt">OK</span></button>
+              <button id="btnGrenade" class="min-w-[74px] px-3 py-2.5 rounded-xl bg-black/80 border-2 border-orange-400/60 text-orange-300 text-sm font-extrabold tabular-nums cursor-pointer active:scale-95">💣 <span id="cntGrenade">2</span></button>
+              <button id="btnMedkit" class="min-w-[74px] px-3 py-2.5 rounded-xl bg-black/80 border-2 border-emerald-400/60 text-emerald-300 text-sm font-extrabold tabular-nums cursor-pointer active:scale-95">✚ <span id="cntMedkit">1</span></button>
+              <button id="btnTurret" class="min-w-[74px] px-3 py-2.5 rounded-xl bg-black/80 border-2 border-cyan-400/60 text-cyan-300 text-sm font-extrabold tabular-nums cursor-pointer active:scale-95">🔫 <span id="cntTurret">1</span></button>
             </div>
 
             <!-- Non-blocking First-Run Tutorial Toast -->
             <div id="tutorialToast" class="hidden absolute top-11 left-3 right-20 px-2.5 py-1.5 rounded-lg bg-black/80 border border-lime-400/50 text-[10px] text-lime-200 font-semibold pointer-events-none z-20">
-              Веди пальцем • стреляй бочки (!) • ⚡ рывок • G граната
+              🕹 Джойстик слева — движение • стрельба авто • ⚡ рывок • 💣 граната
             </div>
 
             <!-- Wave Banner -->
@@ -101,40 +126,40 @@
 
             <!-- Menu Overlay -->
             <div id="menuOverlay" class="absolute inset-0 flex flex-col items-center justify-between p-3.5 text-center bg-gradient-to-b from-[#070b09]/75 via-[#070b09]/55 to-[#070b09]/95">
-              <div class="w-full flex items-center justify-between text-[11px]">
-                <div class="px-2 py-0.5 rounded-full bg-black/65 border border-lime-500/30 font-semibold">
+              <div class="w-full flex items-center justify-between text-xs">
+                <div class="px-2.5 py-1 rounded-full bg-black/65 border border-lime-500/30 font-semibold">
                   <span data-i18n="rank">Ранг</span> <b class="text-lime-400" id="menuRank">1</b> · <span class="text-slate-400" id="menuXpTxt">0/100 XP</span>
                 </div>
-                <div class="flex gap-1">
-                  <button id="openWheelBtn" class="px-1.5 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300 font-bold cursor-pointer" title="Колесо фортуны">🎡</button>
-                  <button id="openLeadersBtn" class="px-1.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold cursor-pointer" title="Рекорды">🏆</button>
-                  <button id="openDailyBtn" class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-bold cursor-pointer">🎁</button>
-                  <button id="openMedalsBtn" class="px-1.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 text-cyan-300 font-bold cursor-pointer">🏅</button>
+                <div class="flex gap-1.5">
+                  <button id="openWheelBtn" class="px-2.5 py-1.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300 text-sm font-bold cursor-pointer" title="Колесо фортуны">🎡</button>
+                  <button id="openLeadersBtn" class="px-2.5 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-sm font-bold cursor-pointer" title="Рекорды">🏆</button>
+                  <button id="openDailyBtn" class="px-2.5 py-1.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-sm font-bold cursor-pointer">🎁</button>
+                  <button id="openMedalsBtn" class="px-2.5 py-1.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 text-cyan-300 text-sm font-bold cursor-pointer">🏅</button>
                 </div>
               </div>
 
-              <div class="space-y-1">
-                <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-lime-400 drop-shadow-[0_0_20px_rgba(132,204,22,0.45)]" data-i18n="appTitle">ПРОТОКОЛ БЛЭКАУТ</h2>
-                <p class="text-[11px] font-semibold uppercase tracking-widest text-rose-400">Sci-Fi Horror • Ultimate</p>
+              <div class="space-y-1.5">
+                <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-lime-400 drop-shadow-[0_0_20px_rgba(132,204,22,0.45)]" data-i18n="appTitle">ПРОТОКОЛ БЛЭКАУТ</h2>
+                <p class="text-xs font-semibold uppercase tracking-widest text-rose-400">Sci-Fi Horror • Ultimate</p>
               </div>
 
-              <div class="w-full space-y-2">
-                <div class="grid grid-cols-3 gap-1 text-[11px]">
-                  <button id="modeCampaignBtn" class="py-1.5 rounded-xl bg-lime-500 text-slate-950 font-extrabold cursor-pointer" data-i18n="campaign">КАМПАНИЯ</button>
-                  <button id="modeSurvivalBtn" class="py-1.5 rounded-xl bg-white/10 text-slate-200 font-bold border border-white/15 cursor-pointer" data-i18n="survival">ВЫЖИВАНИЕ</button>
-                  <button id="nightmareBtn" class="py-1.5 rounded-xl bg-rose-950/80 text-rose-300 font-bold border border-rose-500/40 cursor-pointer">☠ КОШМАР</button>
+              <div class="w-full space-y-2.5 pb-1">
+                <div class="grid grid-cols-3 gap-1.5 text-xs">
+                  <button id="modeCampaignBtn" class="py-2.5 rounded-xl bg-lime-500 text-slate-950 font-extrabold cursor-pointer" data-i18n="campaign">КАМПАНИЯ</button>
+                  <button id="modeSurvivalBtn" class="py-2.5 rounded-xl bg-white/10 text-slate-200 font-bold border border-white/15 cursor-pointer" data-i18n="survival">ВЫЖИВАНИЕ</button>
+                  <button id="nightmareBtn" class="py-2.5 rounded-xl bg-rose-950/80 text-rose-300 font-bold border border-rose-500/40 cursor-pointer">☠ КОШМАР</button>
                 </div>
-                <div id="sectorPicker" class="grid grid-cols-5 gap-1.5 text-xs"></div>
-                <button id="playBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-500 to-emerald-500 text-slate-950 font-black text-sm shadow-[0_0_24px_rgba(132,204,22,0.4)] cursor-pointer">
+                <div id="sectorPicker" class="grid grid-cols-5 gap-2 text-sm"></div>
+                <button id="playBtn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-lime-500 to-emerald-500 text-slate-950 font-black text-base shadow-[0_0_24px_rgba(132,204,22,0.4)] cursor-pointer active:scale-[0.98]">
                   <span data-i18n="play">В БОЙ</span> (<span id="playSectorNum">С1</span>)
                 </button>
-                <div class="grid grid-cols-2 gap-1.5">
-                  <button id="openShopBtn" class="py-2 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-extrabold cursor-pointer">🛒 <span data-i18n="shop">Магазин</span> (\$<span id="menuMoney">0</span>)</button>
-                  <button id="openCrateBtn" class="py-2 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-200 text-xs font-extrabold cursor-pointer">▶ 📦 <span data-i18n="crate">Сундук</span></button>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="openShopBtn" class="py-3 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-sm font-extrabold cursor-pointer">🛒 <span data-i18n="shop">Магазин</span> ($<span id="menuMoney">0</span>)</button>
+                  <button id="openCrateBtn" class="py-3 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-200 text-sm font-extrabold cursor-pointer">▶ 📦 <span data-i18n="crate">Сундук</span></button>
                 </div>
-                <div class="grid grid-cols-2 gap-1.5 text-[11px]">
-                  <button id="freeMinigunBtn" class="py-1.5 rounded-lg bg-black/60 border border-white/15 text-amber-300 font-semibold cursor-pointer">▶ <span data-i18n="minigunAd">Миниган на бой</span></button>
-                  <button id="freeCashBtn" class="py-1.5 rounded-lg bg-black/60 border border-white/15 text-emerald-300 font-semibold cursor-pointer">▶ +\$120</button>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  <button id="freeMinigunBtn" class="py-2.5 rounded-lg bg-black/60 border border-white/15 text-amber-300 font-semibold cursor-pointer">▶ <span data-i18n="minigunAd">Миниган на бой</span></button>
+                  <button id="freeCashBtn" class="py-2.5 rounded-lg bg-black/60 border border-white/15 text-emerald-300 font-semibold cursor-pointer">▶ +$120</button>
                 </div>
               </div>
             </div>
@@ -199,7 +224,7 @@
               <div class="flex items-center justify-between pb-2 border-b border-emerald-500/25">
                 <h3 class="font-extrabold text-sm text-lime-400">🛒 <span data-i18n="shop">Магазин</span></h3>
                 <div class="flex items-center gap-2">
-                  <span class="text-xs font-bold text-amber-400 tabular-nums">\$<span id="shopMoney">0</span></span>
+                  <span class="text-xs font-bold text-amber-400 tabular-nums">$<span id="shopMoney">0</span></span>
                   <button id="closeShopBtn" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 cursor-pointer">✕</button>
                 </div>
               </div>
@@ -232,9 +257,9 @@
                 <div>
                   <p class="text-xs uppercase tracking-widest text-lime-400 font-bold" data-i18n="cleared">Сектор зачищен!</p>
                   <p class="text-2xl font-black mt-0.5 text-white" id="vicTitle">СЕКТОР 1</p>
-                  <p class="text-xs text-slate-300 mt-1">☠ <b id="vicKills">0</b> · <b class="text-amber-400 tabular-nums">\$<span id="vicReward">0</span></b></p>
+                  <p class="text-xs text-slate-300 mt-1">☠ <b id="vicKills">0</b> · <b class="text-amber-400 tabular-nums">$<span id="vicReward">0</span></b></p>
                 </div>
-                <button id="vicDoubleBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 (+\$<span id="vicRewardBonus">0</span>)</button>
+                <button id="vicDoubleBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 (+$<span id="vicRewardBonus">0</span>)</button>
                 <div class="grid grid-cols-2 gap-2">
                   <button id="vicShopBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold cursor-pointer">🛒 Магазин</button>
                   <button id="vicNextBtn" class="py-2 rounded-xl bg-lime-500 text-slate-950 text-xs font-extrabold cursor-pointer">Дальше →</button>
@@ -248,11 +273,11 @@
                 <div>
                   <p class="text-xs uppercase tracking-wider text-rose-400 font-bold" data-i18n="dead">Боец погиб</p>
                   <p class="text-3xl font-black tabular-nums mt-0.5 text-white" id="goKills">0</p>
-                  <p class="text-xs text-slate-300 mt-1">☠ пауков · \$<b class="text-amber-400 tabular-nums" id="goMoney">0</b></p>
+                  <p class="text-xs text-slate-300 mt-1">☠ пауков · $<b class="text-amber-400 tabular-nums" id="goMoney">0</b></p>
                 </div>
                 <div class="space-y-2">
                   <button id="reviveBtn" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs cursor-pointer">▶ Второе дыхание + 100% HP</button>
-                  <button id="doubleMoneyBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 (\$<span id="goMoneyX2">0</span>)</button>
+                  <button id="doubleMoneyBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 ($<span id="goMoneyX2">0</span>)</button>
                 </div>
                 <div class="grid grid-cols-3 gap-1.5">
                   <button id="goShopBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">🛒</button>
@@ -281,7 +306,7 @@
                 </div>
               </div>
               <div class="flex items-center justify-between gap-2">
-                <span id="adEcpmTag" class="text-xs font-mono text-white/60">eCPM: \$0.00</span>
+                <span id="adEcpmTag" class="text-xs font-mono text-white/60">eCPM: $0.00</span>
                 <div class="flex gap-2">
                   <button id="adCancelBtn" class="hidden px-3 py-1.5 rounded-lg bg-white/15 text-xs cursor-pointer">Отмена</button>
                   <button id="adCloseBtn" class="hidden px-4 py-1.5 rounded-lg bg-lime-500 text-slate-950 text-xs font-bold cursor-pointer">Забрать</button>
@@ -304,7 +329,7 @@
       <!-- Monetization & Telemetry Sidebar -->
       <div class="demo-sidebar lg:col-span-6 space-y-4">
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Доход</p><p class="text-xl font-extrabold tabular-nums text-lime-400" id="kpiRevenue">\$0.000</p></div>
+          <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Доход</p><p class="text-xl font-extrabold tabular-nums text-lime-400" id="kpiRevenue">$0.000</p></div>
           <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Rewarded</p><p class="text-xl font-extrabold tabular-nums" id="kpiRewarded">0</p></div>
           <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Interstitial</p><p class="text-xl font-extrabold tabular-nums" id="kpiInterstitial">0</p></div>
           <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Ранг / ☠</p><p class="text-lg font-extrabold tabular-nums text-amber-400" id="kpiBest">1 / 0</p></div>
@@ -318,7 +343,7 @@
             <label class="space-y-1"><span class="text-slate-400 flex justify-between"><span>Cap</span><b id="cfgCapVal">45с</b></span><input id="cfgCap" type="range" min="15" max="120" step="15" value="45" class="w-full accent-lime-400" /></label>
             <label class="space-y-1"><span class="text-slate-400 flex justify-between"><span>Grace</span><b id="cfgGraceVal">2</b></span><input id="cfgGrace" type="range" min="0" max="5" step="1" value="2" class="w-full accent-lime-400" /></label>
           </div>
-          <button id="starterPackBtn" class="w-full py-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold cursor-pointer">🔥 Starter Pack · \$1.99 (+500\$, Дробовик, 5 гранат, No Ads)</button>
+          <button id="starterPackBtn" class="w-full py-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold cursor-pointer">🔥 Starter Pack · $1.99 (+500$, Дробовик, 5 гранат, No Ads)</button>
         </div>
         <div class="p-4 rounded-xl bg-[#0e1512] border border-emerald-500/20 space-y-2">
           <h2 class="font-bold text-sm">Лог аналитики</h2>
@@ -608,7 +633,7 @@
         const ecpm = this.randEcpm('rewarded'), net = MARKETS[this.market].nets[0];
         this.openModal('REWARDED VIDEO', 1800, net, title, ecpm, true, () => {
           this.rewCount++; this.adRev += ecpm / 1000; this.lastIntAt = Date.now();
-          this.log('rewarded_paid', `${pl} \$${ecpm.toFixed(2)}`, 'good'); SFX.reward(); onOk?.(); updateHUD();
+          this.log('rewarded_paid', `${pl} $${ecpm.toFixed(2)}`, 'good'); SFX.reward(); onOk?.(); updateHUD();
         });
       },
       maybeShowInt(onDone) {
@@ -617,7 +642,7 @@
         const ecpm = this.randEcpm('interstitial');
         this.openModal('INTERSTITIAL AD', 1400, MARKETS[this.market].nets[0], 'Межстраничная реклама', ecpm, false, () => {
           this.intCount++; this.adRev += ecpm / 1000; this.lastIntAt = Date.now();
-          this.log('int_paid', `\$${ecpm.toFixed(2)}`, 'good'); onDone?.(); updateHUD();
+          this.log('int_paid', `$${ecpm.toFixed(2)}`, 'good'); onDone?.(); updateHUD();
         });
       },
       showAppOpen() {
@@ -639,7 +664,7 @@
         document.getElementById('adBadge').textContent = type;
         document.getElementById('adNetworkName').textContent = net;
         document.getElementById('adTitle').textContent = title;
-        document.getElementById('adEcpmTag').textContent = `eCPM: \$${ecpm.toFixed(2)}`;
+        document.getElementById('adEcpmTag').textContent = `eCPM: $${ecpm.toFixed(2)}`;
         bar.style.width = '0%'; okBtn.classList.add('hidden'); cBtn.classList.toggle('hidden', !allowCancel);
         m.classList.remove('hidden');
         const t0 = performance.now(); let done = false;
@@ -658,7 +683,7 @@
     };
 
     // Data: 5 Unique Maps, 6 Weapons, 5 Upgrades, 5 Skins, 7-day Daily, Medals
-    const WORLD_W = 1080, WORLD_H = 1080, VW = 440, VH = 550;
+    const WORLD_W = 1080, WORLD_H = 1080; let VW = 440, VH = 550;
     const OUTER_WALLS = [
       { x: 0, y: 0, w: WORLD_W, h: 26, kind: 'wall' },
       { x: 0, y: WORLD_H - 26, w: WORLD_W, h: 26, kind: 'wall' },
@@ -704,17 +729,17 @@
       { id:'jugg',    name:'Джаггернаут',vest:'#92400e', helm:'#78350f', visor:'#facc15', price:420, unlocked:false }
     ];
     const DAILY_REWARDS = [
-      { day:1, label:'\$80', money:80 }, { day:2, label:'2 💣', grenades:2 }, { day:3, label:'\$150', money:150 },
-      { day:4, label:'2 ✚', medkits:2 }, { day:5, label:'1 🔫', turrets:1 }, { day:6, label:'\$280', money:280 }, { day:7, label:'\$500+3💣', money:500, grenades:3 }
+      { day:1, label:'$80', money:80 }, { day:2, label:'2 💣', grenades:2 }, { day:3, label:'$150', money:150 },
+      { day:4, label:'2 ✚', medkits:2 }, { day:5, label:'1 🔫', turrets:1 }, { day:6, label:'$280', money:280 }, { day:7, label:'$500+3💣', money:500, grenades:3 }
     ];
     const WHEEL_PRIZES = [
-      { label:'+\$100', apply:()=>{state.money+=100;} },
+      { label:'+$100', apply:()=>{state.money+=100;} },
       { label:'+2 💣',  apply:()=>{state.gear.grenades+=2;} },
-      { label:'+\$250', apply:()=>{state.money+=250;} },
+      { label:'+$250', apply:()=>{state.money+=250;} },
       { label:'+1 🔫',  apply:()=>{state.gear.turrets+=1;} },
-      { label:'+\$50',  apply:()=>{state.money+=50;} },
+      { label:'+$50',  apply:()=>{state.money+=50;} },
       { label:'+2 ✚',   apply:()=>{state.gear.medkits+=2;} },
-      { label:'+\$400', apply:()=>{state.money+=400;} },
+      { label:'+$400', apply:()=>{state.money+=400;} },
       { label:'Рельсотрон!', apply:()=>{WEAPONS[6].unlocked=true;WEAPONS[6].ammo=WEAPONS[6].maxAmmo;} }
     ];
     const MEDALS = [
@@ -759,7 +784,17 @@
     // Canvas & Floor
     const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
     const rCanvas = document.getElementById('radarCanvas'), rctx = rCanvas.getContext('2d');
-    canvas.width = VW; canvas.height = VH;
+    function syncCanvasSize() {
+      const r = canvas.parentElement.getBoundingClientRect();
+      if (r.width > 10 && r.height > 10) {
+        VW = 440;
+        VH = Math.max(520, Math.min(WORLD_H, Math.round(VW * (r.height / r.width))));
+      }
+      canvas.width = VW; canvas.height = VH;
+    }
+    syncCanvasSize();
+    window.addEventListener('resize', syncCanvasSize);
+    window.addEventListener('orientationchange', () => setTimeout(syncCanvasSize, 120));
     const floorCanvas = document.createElement('canvas'); floorCanvas.width = WORLD_W; floorCanvas.height = WORLD_H;
     const fctx = floorCanvas.getContext('2d');
 
@@ -854,6 +889,7 @@
     let player, cam, bot, bullets, acidOrbs, spiders, crates, barrels, nests, pickups, shells, particles, rings, rails, turrets, boss, shake, muzzleFlash, recoil, flashLight, hitBlood, dashCd, blackoutTimer, swarmTimer, eventCd, hbTimer, screechCd, spawnCd, stageKills, stageTarget, bossesLeft, time;
     let fpsFrames = 0, fpsLast = performance.now();
     const keys = {}, pointer = { active: false, sx: VW/2, sy: VH/2 };
+    const joy = { active: false, id: null, x: 0, y: 0 };
 
     const maxHpCalc = () => 100 + (state.upgrades.armor - 1) * 25;
     const dmgMultCalc = () => (1 + (state.upgrades.damage - 1) * 0.15) * (1 + (state.rank - 1) * 0.03);
@@ -875,7 +911,7 @@
     function addXp(amount) {
       state.xp += amount;
       const need = state.rank * 100;
-      if (state.xp >= need) { state.xp -= need; state.rank++; state.money += 50; showBanner(`Ранг ${state.rank}! +\$50`); SFX.reward(); }
+      if (state.xp >= need) { state.xp -= need; state.rank++; state.money += 50; showBanner(`Ранг ${state.rank}! +$50`); SFX.reward(); }
     }
     function burst(x, y, color, cnt = 8) {
       const max = state.ecoGfx ? Math.ceil(cnt * 0.5) : cnt;
@@ -960,7 +996,7 @@
       SFX.init(); state.screen = 'playing'; state.paused = false;
       AdManager.inGameplay = true; AdManager.setBanner(false);
       ['menuOverlay','gameOverOverlay','victoryOverlay','shopOverlay','pauseOverlay','dailyOverlay','medalsOverlay','wheelOverlay','leadersOverlay'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      ['pauseBtn','radarWrap','gadgetBar'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+      ['pauseBtn','radarWrap','gadgetBar','joystick'].forEach(id => document.getElementById(id).classList.remove('hidden'));
       initRun(false);
       if (!state.tutorialShown) {
         state.tutorialShown = true; save();
@@ -985,7 +1021,7 @@
 
     function winSector() {
       state.screen = 'victory'; AdManager.inGameplay = false; AdManager.setBanner(true); AdManager.runs++;
-      ['bossHud','pauseBtn','radarWrap','gadgetBar'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['bossHud','pauseBtn','radarWrap','gadgetBar','joystick'].forEach(id => document.getElementById(id).classList.add('hidden'));
       const sec = SECTORS[state.selectedSector-1], total = Math.round((sec.reward + state.runMoney) * (state.nightmare ? 2 : 1));
       state.money += total; state.lastVicReward = total;
       if (state.kills > state.bestKills) state.bestKills = state.kills;
@@ -1006,7 +1042,7 @@
       splatter(player.x, player.y, '#991b1b', 4, false); updateHUD();
       if (player.hp <= 0) {
         state.screen = 'gameover'; AdManager.inGameplay = false; AdManager.setBanner(true); AdManager.runs++;
-        ['bossHud','pauseBtn','pauseOverlay','radarWrap','gadgetBar'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        ['bossHud','pauseBtn','pauseOverlay','radarWrap','gadgetBar','joystick'].forEach(id => document.getElementById(id).classList.add('hidden'));
         if (state.kills > state.bestKills) state.bestKills = state.kills;
         state.money += state.runMoney; recordLeader(); save();
         document.getElementById('goKills').textContent = state.kills;
@@ -1061,7 +1097,12 @@
       if (keys['KeyW']||keys['ArrowUp']) vy -= 1; if (keys['KeyS']||keys['ArrowDown']) vy += 1;
       if (keys['KeyA']||keys['ArrowLeft']) vx -= 1; if (keys['KeyD']||keys['ArrowRight']) vx += 1;
       const spd = spdCalc();
+      const joyMag = Math.hypot(joy.x, joy.y);
       if (vx||vy) { const l = Math.hypot(vx,vy); player.x += (vx/l)*spd; player.y += (vy/l)*spd; player.moving = true; }
+      else if (joy.active && joyMag > 0.12) {
+        const k = Math.min(1, joyMag);
+        player.x += (joy.x/joyMag)*spd*k; player.y += (joy.y/joyMag)*spd*k; player.moving = true;
+      }
       else if (pointer.active) {
         const dx = (pointer.sx+cam.x)-player.x, dy = (pointer.sy+cam.y)-player.y, d = Math.hypot(dx,dy);
         if (d > 8) { const st = Math.min(spd*1.15, d*0.28); player.x += (dx/d)*st; player.y += (dy/d)*st; player.moving = true; } else player.moving = false;
@@ -1083,7 +1124,8 @@
         let diff = Math.atan2(target.y-player.y, target.x-player.x) - player.angle;
         while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
         player.angle += diff * 0.28;
-      } else if (player.moving && pointer.active) player.angle = Math.atan2((pointer.sy+cam.y)-player.y, (pointer.sx+cam.x)-player.x);
+      } else if (player.moving && joy.active && Math.hypot(joy.x, joy.y) > 0.12) player.angle = Math.atan2(joy.y, joy.x);
+      else if (player.moving && pointer.active) player.angle = Math.atan2((pointer.sy+cam.y)-player.y, (pointer.sx+cam.x)-player.x);
 
       // Auto-fire (including Railgun instant piercing beam!)
       const w = WEAPONS[state.weaponIdx], dm = dmgMultCalc();
@@ -1371,7 +1413,7 @@
         const blackout = blackoutTimer > 0 ? 0.34 : 0;
         const flickerDip = (fear > 0.2 && Math.sin(time * 9.7) * Math.sin(time * 23.1) > 0.86) ? (0.18 + fear * 0.22) : 0;
         const innerR = Math.max(36, 125 - fear * 68 - (blackoutTimer > 0 ? 30 : 0));
-        const outerR = Math.max(170, 340 - fear * 115 - (blackoutTimer > 0 ? 60 : 0));
+        const outerR = Math.max(170, Math.max(VW, VH) * 0.65 - fear * 115 - (blackoutTimer > 0 ? 60 : 0));
         const darkAlpha = Math.min(0.96, th.dark + flickerDip + blackout);
         const vig = ctx.createRadialGradient(VW / 2, VH / 2, innerR, VW / 2, VH / 2, outerR);
         vig.addColorStop(0, 'rgba(0,0,0,0)');
@@ -1395,7 +1437,7 @@
       const lowRatio = player && player.maxHp > 0 ? Math.max(0, 1 - (player.hp / (player.maxHp * 0.35))) : 0;
       const edgeRed = Math.max(hitBlood * 0.45, lowRatio * (0.28 + Math.abs(Math.sin(time * 6)) * 0.22));
       if (edgeRed > 0.02) {
-        const rg = ctx.createRadialGradient(VW/2, VH/2, 95, VW/2, VH/2, 320);
+        const rg = ctx.createRadialGradient(VW/2, VH/2, Math.min(VW, VH)*0.22, VW/2, VH/2, Math.max(VW, VH)*0.62);
         rg.addColorStop(0, 'rgba(0,0,0,0)');
         rg.addColorStop(1, `rgba(220, 38, 38, ${Math.min(0.68, edgeRed).toFixed(2)})`);
         ctx.fillStyle = rg; ctx.fillRect(0, 0, VW, VH);
@@ -1416,12 +1458,12 @@
     // UI Renderers
     function renderWeaponBar() {
       const bar = document.getElementById('weaponBar');
-      bar.innerHTML = WEAPONS.map((w, i) => `<button data-w="${i}" class="flex-1 min-w-[66px] py-2 text-center font-bold border-r last:border-r-0 border-white/10 cursor-pointer ${!w.unlocked?'opacity-35':state.weaponIdx===i?'bg-lime-500/20 text-lime-300 border-t-2 border-t-lime-400':'text-slate-300'}"><div>${w.short}</div><div class="font-mono opacity-80">${w.unlocked?(w.ammo===Infinity?'∞':w.ammo):'🔒'}</div></button>`).join('');
+      bar.innerHTML = WEAPONS.map((w, i) => `<button data-w="${i}" class="flex-1 min-w-[78px] py-3 text-center font-bold text-xs border-r last:border-r-0 border-white/10 cursor-pointer ${!w.unlocked?'opacity-35':state.weaponIdx===i?'bg-lime-500/20 text-lime-300 border-t-2 border-t-lime-400':'text-slate-300'}"><div>${w.short}</div><div class="font-mono opacity-80">${w.unlocked?(w.ammo===Infinity?'∞':w.ammo):'🔒'}</div></button>`).join('');
       bar.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const i=+b.dataset.w; if(WEAPONS[i].unlocked){state.weaponIdx=i; renderWeaponBar();} });
     }
     function renderSectorPicker() {
       const p = document.getElementById('sectorPicker'); p.classList.toggle('hidden', state.mode!=='campaign');
-      p.innerHTML = SECTORS.map(s => { const op=s.id<=state.unlockedSector, sel=s.id===state.selectedSector; return `<button data-sec="${s.id}" ${op?'':'disabled'} class="py-1.5 rounded-lg font-bold border ${!op?'opacity-30 bg-black/40 border-white/10':sel?'bg-amber-400 text-slate-950 border-amber-300 cursor-pointer':'bg-white/10 text-slate-200 border-white/15 cursor-pointer'}">${op?'С'+s.id:'🔒'}</button>`; }).join('');
+      p.innerHTML = SECTORS.map(s => { const op=s.id<=state.unlockedSector, sel=s.id===state.selectedSector; return `<button data-sec="${s.id}" ${op?'':'disabled'} class="py-2.5 rounded-xl font-extrabold border ${!op?'opacity-30 bg-black/40 border-white/10':sel?'bg-amber-400 text-slate-950 border-amber-300 cursor-pointer':'bg-white/10 text-slate-200 border-white/15 cursor-pointer'}">${op?'С'+s.id:'🔒'}</button>`; }).join('');
       p.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { state.selectedSector=+b.dataset.sec; save(); renderSectorPicker(); updateHUD(); });
       document.getElementById('playSectorNum').textContent = state.mode==='campaign' ? 'С'+state.selectedSector : '∞';
     }
@@ -1429,22 +1471,22 @@
       document.getElementById('shopMoney').textContent = state.money;
       const body = document.getElementById('shopBody');
       if (state.shopTab==='weapons') {
-        body.innerHTML = WEAPONS.map((w,i) => `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2"><div><p class="font-bold text-xs">${w.name}</p><p class="text-[10px] text-lime-400 font-mono">${w.unlocked?(w.ammo===Infinity?'∞':`Ammo ${w.ammo}/${w.maxAmmo}`):`\$${w.price}`}</p></div><div class="flex gap-1">${w.unlocked?(w.maxAmmo!==Infinity?`<button data-ammo="${i}" class="px-2 py-1 rounded bg-white/10 text-[11px] cursor-pointer">+\$${w.ammoPrice}</button><button data-ammoad="${i}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button>`:'<span class="text-[10px] text-emerald-400">OK</span>'):`<button data-buy="${i}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">\$${w.price}</button><button data-buyad="${i}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button>`}</div></div>`).join('');
+        body.innerHTML = WEAPONS.map((w,i) => `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2"><div><p class="font-bold text-xs">${w.name}</p><p class="text-[10px] text-lime-400 font-mono">${w.unlocked?(w.ammo===Infinity?'∞':`Ammo ${w.ammo}/${w.maxAmmo}`):`$${w.price}`}</p></div><div class="flex gap-1">${w.unlocked?(w.maxAmmo!==Infinity?`<button data-ammo="${i}" class="px-2 py-1 rounded bg-white/10 text-[11px] cursor-pointer">+$${w.ammoPrice}</button><button data-ammoad="${i}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button>`:'<span class="text-[10px] text-emerald-400">OK</span>'):`<button data-buy="${i}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">$${w.price}</button><button data-buyad="${i}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button>`}</div></div>`).join('');
         body.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.buy]; if(state.money>=w.price){state.money-=w.price;w.unlocked=true;w.ammo=w.maxAmmo;state.weaponIdx=+el.dataset.buy;save();SFX.reward();renderShop();renderWeaponBar();updateHUD();} });
         body.querySelectorAll('[data-buyad]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.buyad]; AdManager.showRewarded('unlock_weapon', w.name, ()=>{w.unlocked=true;w.ammo=w.maxAmmo;state.weaponIdx=+el.dataset.buyad;save();renderShop();renderWeaponBar();updateHUD();}); });
         body.querySelectorAll('[data-ammo]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.ammo]; if(state.money>=w.ammoPrice){state.money-=w.ammoPrice;w.ammo=w.maxAmmo;save();SFX.pickup();renderShop();renderWeaponBar();updateHUD();} });
         body.querySelectorAll('[data-ammoad]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.ammoad]; AdManager.showRewarded('free_ammo', w.name, ()=>{w.ammo=w.maxAmmo;save();renderShop();renderWeaponBar();}); });
       } else if (state.shopTab==='upgrades') {
-        body.innerHTML = UPGRADES.map(u => { const l=state.upgrades[u.key], c=u.base+(l-1)*u.step; return `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div><p class="font-bold text-xs">${u.name} <span class="text-lime-400 font-mono">Lv.${l}/${u.max}</span></p><p class="text-[10px] text-slate-400">${u.desc}</p></div>${l>=u.max?'<span class="text-emerald-400 text-xs font-bold">MAX</span>':`<div class="flex gap-1"><button data-up="${u.key}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">\$${c}</button><button data-upad="${u.key}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div>`}</div>`; }).join('');
+        body.innerHTML = UPGRADES.map(u => { const l=state.upgrades[u.key], c=u.base+(l-1)*u.step; return `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div><p class="font-bold text-xs">${u.name} <span class="text-lime-400 font-mono">Lv.${l}/${u.max}</span></p><p class="text-[10px] text-slate-400">${u.desc}</p></div>${l>=u.max?'<span class="text-emerald-400 text-xs font-bold">MAX</span>':`<div class="flex gap-1"><button data-up="${u.key}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">$${c}</button><button data-upad="${u.key}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div>`}</div>`; }).join('');
         body.querySelectorAll('[data-up]').forEach(el => el.onclick = () => { const u=UPGRADES.find(x=>x.key===el.dataset.up), c=u.base+(state.upgrades[u.key]-1)*u.step; if(state.money>=c&&state.upgrades[u.key]<u.max){state.money-=c;state.upgrades[u.key]++;save();SFX.reward();renderShop();updateHUD();} });
         body.querySelectorAll('[data-upad]').forEach(el => el.onclick = () => { const u=UPGRADES.find(x=>x.key===el.dataset.upad); AdManager.showRewarded('upgrade_ad', u.name, ()=>{if(state.upgrades[u.key]<u.max){state.upgrades[u.key]++;save();renderShop();updateHUD();}}); });
       } else if (state.shopTab==='gear') {
         const items = [{k:'grenades',n:'Граната 💣',p:45,q:2},{k:'medkits',n:'Аптечка ✚',p:55,q:1},{k:'turrets',n:'Авто-турель 🔫',p:95,q:1}];
-        body.innerHTML = items.map(i => `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div><p class="font-bold text-xs">${i.n} <span class="text-cyan-400 font-mono">x${state.gear[i.k]}</span></p></div><div class="flex gap-1"><button data-g="${i.k}" data-p="${i.p}" data-q="${i.q}" class="px-2.5 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">+${i.q} (\$${i.p})</button><button data-gad="${i.k}" data-q="${i.q}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div></div>`).join('');
+        body.innerHTML = items.map(i => `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div><p class="font-bold text-xs">${i.n} <span class="text-cyan-400 font-mono">x${state.gear[i.k]}</span></p></div><div class="flex gap-1"><button data-g="${i.k}" data-p="${i.p}" data-q="${i.q}" class="px-2.5 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">+${i.q} ($${i.p})</button><button data-gad="${i.k}" data-q="${i.q}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div></div>`).join('');
         body.querySelectorAll('[data-g]').forEach(el => el.onclick = () => { const p=+el.dataset.p; if(state.money>=p){state.money-=p;state.gear[el.dataset.g]+=+el.dataset.q;save();SFX.pickup();renderShop();updateHUD();} });
         body.querySelectorAll('[data-gad]').forEach(el => el.onclick = () => { AdManager.showRewarded('free_gear', 'Gear', ()=>{state.gear[el.dataset.gad]+=+el.dataset.q;save();renderShop();updateHUD();}); });
       } else {
-        body.innerHTML = SKINS.map(s => `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full border border-white/30" style="background:${s.vest}"></span><b class="text-xs">${s.name}</b></div>${s.unlocked?`<button data-sk="${s.id}" class="px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer ${state.skinId===s.id?'bg-emerald-500 text-slate-950':'bg-white/15'}">${state.skinId===s.id?'Надет':'Выбрать'}</button>`:`<div class="flex gap-1"><button data-skb="${s.id}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">\$${s.price}</button><button data-ska="${s.id}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div>`}</div>`).join('');
+        body.innerHTML = SKINS.map(s => `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full border border-white/30" style="background:${s.vest}"></span><b class="text-xs">${s.name}</b></div>${s.unlocked?`<button data-sk="${s.id}" class="px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer ${state.skinId===s.id?'bg-emerald-500 text-slate-950':'bg-white/15'}">${state.skinId===s.id?'Надет':'Выбрать'}</button>`:`<div class="flex gap-1"><button data-skb="${s.id}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">$${s.price}</button><button data-ska="${s.id}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div>`}</div>`).join('');
         body.querySelectorAll('[data-sk]').forEach(el => el.onclick = () => { state.skinId=el.dataset.sk; save(); renderShop(); });
         body.querySelectorAll('[data-skb]').forEach(el => el.onclick = () => { const s=SKINS.find(x=>x.id===el.dataset.skb); if(state.money>=s.price){state.money-=s.price;s.unlocked=true;state.skinId=s.id;save();SFX.reward();renderShop();} });
         body.querySelectorAll('[data-ska]').forEach(el => el.onclick = () => { const s=SKINS.find(x=>x.id===el.dataset.ska); AdManager.showRewarded('skin_ad', s.name, ()=>{s.unlocked=true;state.skinId=s.id;save();renderShop();}); });
@@ -1455,7 +1497,7 @@
       AdManager.showRewarded('supply_crate', '📦 Сундук снабжения', () => {
         const roll = Math.random();
         let msg = '';
-        if (roll < 0.35) { state.money += 180; msg = '+\$180!'; }
+        if (roll < 0.35) { state.money += 180; msg = '+$180!'; }
         else if (roll < 0.65) { state.gear.grenades += 3; msg = '+3 гранаты 💣!'; }
         else if (roll < 0.85) { state.gear.turrets += 2; msg = '+2 авто-турели 🔫!'; }
         else { WEAPONS[5].unlocked = true; WEAPONS[5].ammo = 80; msg = 'Плазмомёт 6.ПЛАЗ!'; }
@@ -1486,7 +1528,7 @@
     function renderMedals() {
       document.getElementById('medalsList').innerHTML = MEDALS.map(m => {
         const cur = Math.min(m.target, state.stats[m.stat] || 0), done = cur >= m.target, cl = state.claimedMedals.includes(m.id);
-        return `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1"><div class="flex justify-between text-xs"><b>${m.name}</b><span class="text-amber-400 font-mono">+\$${m.reward}</span></div><p class="text-[10px] text-slate-400">${m.desc} (${cur}/${m.target})</p>${cl?'<span class="text-[10px] text-emerald-400 font-bold">Получено ✓</span>':done?`<button data-med="${m.id}" class="px-3 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">Забрать \$${m.reward}</button>`:''}</div>`;
+        return `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1"><div class="flex justify-between text-xs"><b>${m.name}</b><span class="text-amber-400 font-mono">+$${m.reward}</span></div><p class="text-[10px] text-slate-400">${m.desc} (${cur}/${m.target})</p>${cl?'<span class="text-[10px] text-emerald-400 font-bold">Получено ✓</span>':done?`<button data-med="${m.id}" class="px-3 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">Забрать $${m.reward}</button>`:''}</div>`;
       }).join('');
       document.querySelectorAll('[data-med]').forEach(b => b.onclick = () => {
         const m = MEDALS.find(x => x.id === b.dataset.med);
@@ -1509,7 +1551,7 @@
       document.getElementById('cntMedkit').textContent = state.gear.medkits;
       document.getElementById('cntTurret').textContent = state.gear.turrets;
       if (!HAS_ANDROID) {
-        document.getElementById('kpiRevenue').textContent = `\$${(AdManager.adRev+AdManager.iapRev).toFixed(3)}`;
+        document.getElementById('kpiRevenue').textContent = `$${(AdManager.adRev+AdManager.iapRev).toFixed(3)}`;
         document.getElementById('kpiRewarded').textContent = AdManager.rewCount;
         document.getElementById('kpiInterstitial').textContent = AdManager.intCount;
         document.getElementById('kpiBest').textContent = `${state.rank} / ${state.bestKills}`;
@@ -1593,14 +1635,14 @@
     document.getElementById('menuBtn').onclick = () => AdManager.maybeShowInt(() => { state.screen='menu'; document.getElementById('gameOverOverlay').classList.add('hidden'); document.getElementById('menuOverlay').classList.remove('hidden'); updateHUD(); });
     document.getElementById('vicNextBtn').onclick = () => AdManager.maybeShowInt(() => { if(state.selectedSector<SECTORS.length)state.selectedSector++; save(); renderSectorPicker(); startGame(); });
     document.getElementById('vicDoubleBtn').onclick = () => AdManager.showRewarded('vic_x2', 'x2 награда', () => { state.money+=state.lastVicReward; save(); document.getElementById('vicReward').textContent=state.lastVicReward*2; document.getElementById('vicDoubleBtn').classList.add('hidden'); updateHUD(); });
-    document.getElementById('reviveBtn').onclick = () => AdManager.showRewarded('revive', 'Второе дыхание', () => { state.revived=true; state.money-=state.runMoney; save(); state.screen='playing'; state.paused=false; AdManager.inGameplay=true; AdManager.setBanner(false); document.getElementById('gameOverOverlay').classList.add('hidden'); ['pauseBtn','radarWrap','gadgetBar'].forEach(i=>document.getElementById(i).classList.remove('hidden')); initRun(true); });
+    document.getElementById('reviveBtn').onclick = () => AdManager.showRewarded('revive', 'Второе дыхание', () => { state.revived=true; state.money-=state.runMoney; save(); state.screen='playing'; state.paused=false; AdManager.inGameplay=true; AdManager.setBanner(false); document.getElementById('gameOverOverlay').classList.add('hidden'); ['pauseBtn','radarWrap','gadgetBar','joystick'].forEach(i=>document.getElementById(i).classList.remove('hidden')); initRun(true); });
     document.getElementById('doubleMoneyBtn').onclick = () => AdManager.showRewarded('money_x2', 'x2 трофеи', () => { state.doubled=true; state.money+=state.runMoney; save(); document.getElementById('doubleMoneyBtn').classList.add('hidden'); document.getElementById('goMoney').textContent=state.runMoney*2; updateHUD(); });
     document.getElementById('freeMinigunBtn').onclick = () => AdManager.showRewarded('starter_minigun', 'Миниган', () => { state.pendingMinigun=true; });
-    document.getElementById('freeCashBtn').onclick = () => AdManager.showRewarded('free_cash', '+\$120', () => { state.money+=120; save(); updateHUD(); });
+    document.getElementById('freeCashBtn').onclick = () => AdManager.showRewarded('free_cash', '+$120', () => { state.money+=120; save(); updateHUD(); });
     document.getElementById('pauseBtn').onclick = () => { if(state.screen==='playing'){state.paused=!state.paused; document.getElementById('pauseOverlay').classList.toggle('hidden', !state.paused);} };
     document.getElementById('resumeBtn').onclick = () => { state.paused=false; document.getElementById('pauseOverlay').classList.add('hidden'); };
     document.getElementById('pauseHealAdBtn').onclick = () => AdManager.showRewarded('pause_heal', '100% HP + 💣', () => { player.hp=player.maxHp; state.gear.grenades++; save(); updateHUD(); });
-    document.getElementById('pauseExitBtn').onclick = () => { state.paused=false; state.screen='menu'; AdManager.inGameplay=false; AdManager.setBanner(true); ['pauseOverlay','pauseBtn','bossHud','radarWrap','gadgetBar'].forEach(i=>document.getElementById(i).classList.add('hidden')); document.getElementById('menuOverlay').classList.remove('hidden'); updateHUD(); };
+    document.getElementById('pauseExitBtn').onclick = () => { state.paused=false; state.screen='menu'; AdManager.inGameplay=false; AdManager.setBanner(true); ['pauseOverlay','pauseBtn','bossHud','radarWrap','gadgetBar','joystick'].forEach(i=>document.getElementById(i).classList.add('hidden')); document.getElementById('menuOverlay').classList.remove('hidden'); updateHUD(); };
     document.getElementById('appOpenTestBtn').onclick = () => AdManager.showAppOpen();
     const trackBtnEl = document.getElementById('trackBtn');
     if (trackBtnEl) trackBtnEl.onclick = (e) => { e.target.textContent = `🎵 ${BGM.cycleTrack()}`; };
@@ -1627,6 +1669,33 @@
     canvas.addEventListener('pointermove', e => { if(!pointer.active)return; const p=toLocal(e); pointer.sx=p.x; pointer.sy=p.y; });
     window.addEventListener('pointerup', () => pointer.active=false);
     window.addEventListener('pointercancel', () => pointer.active=false);
+
+    // Virtual joystick handlers (multi-touch safe via pointerId)
+    (() => {
+      const wrap = document.getElementById('joystick'), base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob');
+      const MAX = 46;
+      const setKnob = (dx, dy) => { knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`; };
+      const move = e => {
+        const r = base.getBoundingClientRect();
+        let dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+        const d = Math.hypot(dx, dy); if (d > MAX) { dx = dx/d*MAX; dy = dy/d*MAX; }
+        joy.x = dx/MAX; joy.y = dy/MAX; setKnob(dx, dy);
+      };
+      const end = e => {
+        if (joy.id !== e.pointerId) return;
+        joy.active = false; joy.id = null; joy.x = 0; joy.y = 0; setKnob(0, 0); wrap.classList.remove('active');
+      };
+      base.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        joy.active = true; joy.id = e.pointerId; wrap.classList.add('active');
+        try { base.setPointerCapture(e.pointerId); } catch (_) {}
+        move(e);
+      });
+      base.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) { e.preventDefault(); move(e); } });
+      base.addEventListener('pointerup', end);
+      base.addEventListener('pointercancel', end);
+      base.addEventListener('lostpointercapture', end);
+    })();
 
     buildFloor(); spawnWorldProps();
     player = { x:WORLD_W/2, y:WORLD_H/2, r:12, angle:-Math.PI/2, walkPhase:0, moving:false, hp:maxHpCalc(), maxHp:maxHpCalc(), fireCd:0, invuln:0 };
