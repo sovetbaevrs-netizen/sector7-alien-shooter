@@ -1,12 +1,10 @@
-# BLACKOUT PROTOCOL *(ex. SECTOR 7 — Alien Shooter)*
+# BLACKOUT PROTOCOL
 
 <p align="center">
   <img src="app/src/main/res/drawable/ic_launcher_art.jpg" width="180" alt="BLACKOUT PROTOCOL Icon" />
 </p>
 
-Мрачный мобильный **top-down sci-fi шутер** в духе классического *Alien Shooter*, созданный под **Android (Kotlin + WebView с аппаратным ускорением)** с полноценной системой рекламной монетизации (**AdMob / Google UMP / опциональная медиация Yandex Ads для Казахстана и СНГ**).
-
-> **Новое название:** **BLACKOUT PROTOCOL** *(ранее SECTOR 7)*
+Мрачный мобильный **top-down sci-fi хоррор-шутер**, созданный под **Android (Kotlin + WebView с аппаратным ускорением)** с полноценной системой рекламной монетизации (**AdMob / Google UMP / опциональная медиация Yandex Ads для Казахстана и СНГ**).
 
 ---
 
@@ -73,7 +71,7 @@
 │           └── values/{strings,themes}.xml    # Локализация имени и тёмный старт
 ├── docs/orbit_strike_android_admanager.md     # Документация архитектуры монетизации
 ├── web-preview/                               # Автономные HTML-версии прототипов
-│   ├── alien_shooter.html                     # Актуальная версия (BLACKOUT PROTOCOL)
+│   ├── blackout_protocol.html                 # Актуальная версия (BLACKOUT PROTOCOL)
 │   ├── orbit_strike_3d.html                   # 3D космический шутер
 │   ├── orbit_strike_shooter.html              # Классический аркадный шутер
 │   └── sky_hop_game.html                      # Прототип SKY HOP
@@ -88,7 +86,7 @@
 ## 🚀 Как запустить / собрать `.aab` для Google Play
 
 ### Быстрый тест в браузере
-Открой `web-preview/alien_shooter.html` в любом браузере — справа доступна живая панель аналитики `AdManager` (Mock SDK).
+Открой `web-preview/blackout_protocol.html` в любом браузере — справа доступна живая панель аналитики `AdManager` (Mock SDK).
 
 ### Сборка Android APK / AAB
 1. Открой папку репозитория в **Android Studio**.

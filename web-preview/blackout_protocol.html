@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>SECTOR 7 — Alien Shooter (Ultimate Edition)</title>
+  <title>BLACKOUT PROTOCOL — Top-Down Sci-Fi Shooter</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
@@ -114,8 +114,8 @@
               </div>
 
               <div class="space-y-1">
-                <h2 class="text-3xl font-black tracking-tight text-lime-400 drop-shadow-[0_0_20px_rgba(132,204,22,0.45)]">SECTOR 7</h2>
-                <p class="text-[11px] font-semibold uppercase tracking-widest text-rose-400">Alien Shooter • Ultimate</p>
+                <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-lime-400 drop-shadow-[0_0_20px_rgba(132,204,22,0.45)]">BLACKOUT PROTOCOL</h2>
+                <p class="text-[11px] font-semibold uppercase tracking-widest text-rose-400">Sci-Fi Horror • Ultimate</p>
               </div>
 
               <div class="w-full space-y-2">
@@ -1297,7 +1297,7 @@
         ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.stroke();
         ctx.fillStyle = '#fef08a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('!', br.x, br.y+0.5);
       });
-      // Alien Egg Nests
+      // Bio Egg Nests
       nests.forEach(n => {
         const r = 18 + Math.sin(n.pulse)*2;
         ctx.fillStyle = '#365314'; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI*2); ctx.fill();
