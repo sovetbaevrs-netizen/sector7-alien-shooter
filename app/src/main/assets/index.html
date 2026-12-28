@@ -33,6 +33,7 @@
         <button id="langBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 font-bold cursor-pointer">RU</button>
         <button id="gfxBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">HIGH</button>
         <button id="appOpenTestBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">App Open</button>
+        <button id="trackBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer" title="Переключить трек">🎵 Авто</button>
         <button id="soundToggle" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">🔊</button>
         <button id="removeAdsBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold cursor-pointer">No Ads · \$2.99</button>
       </div>
@@ -1599,7 +1600,8 @@
     document.getElementById('pauseHealAdBtn').onclick = () => AdManager.showRewarded('pause_heal', '100% HP + 💣', () => { player.hp=player.maxHp; state.gear.grenades++; save(); updateHUD(); });
     document.getElementById('pauseExitBtn').onclick = () => { state.paused=false; state.screen='menu'; AdManager.inGameplay=false; AdManager.setBanner(true); ['pauseOverlay','pauseBtn','bossHud','radarWrap','gadgetBar'].forEach(i=>document.getElementById(i).classList.add('hidden')); document.getElementById('menuOverlay').classList.remove('hidden'); updateHUD(); };
     document.getElementById('appOpenTestBtn').onclick = () => AdManager.showAppOpen();
-    document.getElementById('trackBtn').onclick = (e) => { e.target.textContent = `🎵 ${BGM.cycleTrack()}`; };
+    const trackBtnEl = document.getElementById('trackBtn');
+    if (trackBtnEl) trackBtnEl.onclick = (e) => { e.target.textContent = `🎵 ${BGM.cycleTrack()}`; };
     document.getElementById('soundToggle').onclick = (e) => { SFX.enabled = !SFX.enabled; BGM.setEnabled(SFX.enabled); e.target.textContent = SFX.enabled ? '🔊' : '🔇'; };
     document.getElementById('removeAdsBtn').onclick = () => { if(HAS_ANDROID){window.AndroidAds.buyRemoveAds?.();return;} AdManager.isAdsRemoved=true; AdManager.iapRev+=2.99; AdManager.setBanner(false); updateHUD(); };
     document.getElementById('starterPackBtn').onclick = () => { AdManager.isAdsRemoved=true; AdManager.iapRev+=1.99; state.money+=500; WEAPONS[1].unlocked=true; WEAPONS[1].ammo=72; state.gear.grenades+=5; save(); AdManager.setBanner(false); SFX.reward(); renderWeaponBar(); updateHUD(); };
