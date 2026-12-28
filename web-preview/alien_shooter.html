@@ -1,0 +1,1638 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>SECTOR 7 — Alien Shooter (Ultimate Edition)</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { margin: 0; padding: 0; background: #070a09; color: #e5e7eb; overflow-x: hidden; }
+    canvas { touch-action: none; display: block; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @keyframes popIn { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .pop-in { animation: popIn 0.18s ease-out forwards; }
+    .glass { background: rgba(7, 12, 10, 0.90); backdrop-filter: blur(8px); }
+    body.is-android .demo-sidebar { display: none !important; }
+    body.is-android .android-header { display: none !important; }
+    body.is-android .main-wrap { padding: 0 !important; max-width: 100% !important; }
+    body.is-android .game-shell { max-width: 100vw !important; border-radius: 0 !important; border: none !important; }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="main-wrap max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
+    <header class="android-header flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-emerald-500/20">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+          <span class="text-lime-400">SECTOR 7</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded bg-lime-500/20 text-lime-300 border border-lime-500/30">Ultimate Edition</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">5 карт • бочки • гнёзда • камикадзе • XP/скины • медали • 7-дн. бонус • RU/KZ/EN • FPS/ECO</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button id="langBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 font-bold cursor-pointer">RU</button>
+        <button id="gfxBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">HIGH</button>
+        <button id="appOpenTestBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">App Open</button>
+        <button id="soundToggle" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 cursor-pointer">🔊</button>
+        <button id="removeAdsBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold cursor-pointer">No Ads · \$2.99</button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="lg:col-span-6 flex flex-col items-center">
+        <div class="game-shell w-full max-w-[460px] rounded-2xl border border-emerald-500/30 bg-[#0b100e] shadow-[0_0_45px_rgba(16,185,129,0.16)] overflow-hidden flex flex-col">
+          <!-- HUD -->
+          <div class="px-2.5 py-2 flex items-center justify-between border-b border-emerald-500/20 text-[11px] bg-[#0d1411]">
+            <div class="flex items-center gap-2">
+              <div class="flex items-center gap-1">
+                <span class="text-rose-400 font-bold">HP</span>
+                <div class="w-12 h-2.5 bg-black/60 rounded overflow-hidden border border-rose-500/40">
+                  <div id="hpFill" class="h-full bg-gradient-to-r from-rose-600 to-rose-400 transition-all" style="width:100%"></div>
+                </div>
+                <span id="hpText" class="font-mono font-bold tabular-nums">100</span>
+              </div>
+              <span class="text-lime-400 font-bold tabular-nums" id="hudStage">С1</span>
+              <span class="text-slate-400 tabular-nums"><span data-i18n="left">Цель</span>: <b id="hudLeft" class="text-white">0</b></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="fpsBadge" class="font-mono text-[10px] text-emerald-400/80">60</span>
+              <span class="text-amber-400 font-bold tabular-nums">\$<span id="hudMoney">0</span></span>
+              <button id="pauseBtn" class="hidden px-1.5 py-0.5 rounded bg-white/10 border border-white/15 font-bold cursor-pointer">⏸</button>
+            </div>
+          </div>
+
+          <!-- Canvas Wrapper -->
+          <div class="relative w-full aspect-[4/5] bg-[#0a0f0d] overflow-hidden">
+            <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+            <!-- Mini Radar -->
+            <div id="radarWrap" class="hidden absolute top-2 right-2 w-[70px] h-[70px] rounded-lg border border-emerald-500/40 bg-black/65 overflow-hidden pointer-events-none">
+              <canvas id="radarCanvas" width="70" height="70"></canvas>
+            </div>
+
+            <!-- Boss HP -->
+            <div id="bossHud" class="hidden absolute top-2 left-3 right-24 pointer-events-none">
+              <div class="flex justify-between text-[10px] font-bold text-lime-300 mb-0.5">
+                <span id="bossName">МАТКА ПАУКОВ</span><span id="bossHpText">100%</span>
+              </div>
+              <div class="w-full h-2 bg-black/70 rounded border border-lime-400/50 overflow-hidden">
+                <div id="bossHpFill" class="h-full bg-gradient-to-r from-lime-500 to-amber-400 transition-all" style="width:100%"></div>
+              </div>
+            </div>
+
+            <!-- Tactical Gadgets -->
+            <div id="gadgetBar" class="hidden absolute bottom-2 right-2 flex flex-col gap-1.5 z-10">
+              <button id="btnDash" class="px-2 py-1.5 rounded-lg bg-black/75 border border-yellow-400/60 text-yellow-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">⚡ <span id="dashCdTxt">OK</span></button>
+              <button id="btnGrenade" class="px-2 py-1.5 rounded-lg bg-black/75 border border-orange-400/50 text-orange-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">💣 <span id="cntGrenade">2</span></button>
+              <button id="btnMedkit" class="px-2 py-1.5 rounded-lg bg-black/75 border border-emerald-400/50 text-emerald-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">✚ <span id="cntMedkit">1</span></button>
+              <button id="btnTurret" class="px-2 py-1.5 rounded-lg bg-black/75 border border-cyan-400/50 text-cyan-300 text-[11px] font-bold tabular-nums cursor-pointer active:scale-95">🔫 <span id="cntTurret">1</span></button>
+            </div>
+
+            <!-- Non-blocking First-Run Tutorial Toast -->
+            <div id="tutorialToast" class="hidden absolute top-11 left-3 right-20 px-2.5 py-1.5 rounded-lg bg-black/80 border border-lime-400/50 text-[10px] text-lime-200 font-semibold pointer-events-none z-20">
+              Веди пальцем • стреляй бочки (!) • ⚡ рывок • G граната
+            </div>
+
+            <!-- Wave Banner -->
+            <div id="waveBanner" class="hidden absolute inset-x-0 top-1/3 flex justify-center pointer-events-none z-10 pop-in">
+              <div id="waveBannerText" class="px-4 py-2 rounded-xl bg-black/85 border border-lime-400/50 text-lime-300 font-extrabold tracking-widest text-xs shadow-xl text-center"></div>
+            </div>
+
+            <!-- Menu Overlay -->
+            <div id="menuOverlay" class="absolute inset-0 flex flex-col items-center justify-between p-3.5 text-center bg-gradient-to-b from-[#070b09]/75 via-[#070b09]/55 to-[#070b09]/95">
+              <div class="w-full flex items-center justify-between text-[11px]">
+                <div class="px-2 py-0.5 rounded-full bg-black/65 border border-lime-500/30 font-semibold">
+                  <span data-i18n="rank">Ранг</span> <b class="text-lime-400" id="menuRank">1</b> · <span class="text-slate-400" id="menuXpTxt">0/100 XP</span>
+                </div>
+                <div class="flex gap-1">
+                  <button id="openWheelBtn" class="px-1.5 py-0.5 rounded-full bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-300 font-bold cursor-pointer" title="Колесо фортуны">🎡</button>
+                  <button id="openLeadersBtn" class="px-1.5 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 font-bold cursor-pointer" title="Рекорды">🏆</button>
+                  <button id="openDailyBtn" class="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 font-bold cursor-pointer">🎁</button>
+                  <button id="openMedalsBtn" class="px-1.5 py-0.5 rounded-full bg-cyan-400/15 border border-cyan-400/40 text-cyan-300 font-bold cursor-pointer">🏅</button>
+                </div>
+              </div>
+
+              <div class="space-y-1">
+                <h2 class="text-3xl font-black tracking-tight text-lime-400 drop-shadow-[0_0_20px_rgba(132,204,22,0.45)]">SECTOR 7</h2>
+                <p class="text-[11px] font-semibold uppercase tracking-widest text-rose-400">Alien Shooter • Ultimate</p>
+              </div>
+
+              <div class="w-full space-y-2">
+                <div class="grid grid-cols-3 gap-1 text-[11px]">
+                  <button id="modeCampaignBtn" class="py-1.5 rounded-xl bg-lime-500 text-slate-950 font-extrabold cursor-pointer" data-i18n="campaign">КАМПАНИЯ</button>
+                  <button id="modeSurvivalBtn" class="py-1.5 rounded-xl bg-white/10 text-slate-200 font-bold border border-white/15 cursor-pointer" data-i18n="survival">ВЫЖИВАНИЕ</button>
+                  <button id="nightmareBtn" class="py-1.5 rounded-xl bg-rose-950/80 text-rose-300 font-bold border border-rose-500/40 cursor-pointer">☠ КОШМАР</button>
+                </div>
+                <div id="sectorPicker" class="grid grid-cols-5 gap-1.5 text-xs"></div>
+                <button id="playBtn" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-lime-500 to-emerald-500 text-slate-950 font-black text-sm shadow-[0_0_24px_rgba(132,204,22,0.4)] cursor-pointer">
+                  <span data-i18n="play">В БОЙ</span> (<span id="playSectorNum">С1</span>)
+                </button>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button id="openShopBtn" class="py-2 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs font-extrabold cursor-pointer">🛒 <span data-i18n="shop">Магазин</span> (\$<span id="menuMoney">0</span>)</button>
+                  <button id="openCrateBtn" class="py-2 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-200 text-xs font-extrabold cursor-pointer">▶ 📦 <span data-i18n="crate">Сундук</span></button>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                  <button id="freeMinigunBtn" class="py-1.5 rounded-lg bg-black/60 border border-white/15 text-amber-300 font-semibold cursor-pointer">▶ <span data-i18n="minigunAd">Миниган на бой</span></button>
+                  <button id="freeCashBtn" class="py-1.5 rounded-lg bg-black/60 border border-white/15 text-emerald-300 font-semibold cursor-pointer">▶ +\$120</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 7-Day Daily Bonus Modal -->
+            <div id="dailyOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
+              <div class="w-full bg-[#0e1512] border border-amber-400/40 rounded-2xl p-4 space-y-3 shadow-2xl">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-extrabold text-sm text-amber-400">🎁 <span data-i18n="dailyTitle">Ежедневный бонус (7 дней)</span></h3>
+                  <button id="closeDailyBtn" class="text-xs px-2 py-0.5 rounded bg-white/10 cursor-pointer">✕</button>
+                </div>
+                <div id="dailyGrid" class="grid grid-cols-4 gap-1.5 text-[11px]"></div>
+                <div class="flex gap-2">
+                  <button id="claimDailyBtn" class="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs cursor-pointer" data-i18n="claim">Забрать</button>
+                  <button id="claimDailyX2Btn" class="flex-1 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Lucky Wheel Modal -->
+            <div id="wheelOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
+              <div class="w-full max-w-[290px] bg-[#0e1512] border border-fuchsia-400/40 rounded-2xl p-4 text-center space-y-3 shadow-2xl">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-extrabold text-sm text-fuchsia-300">🎡 Колесо фортуны</h3>
+                  <button id="closeWheelBtn" class="text-xs px-2 py-0.5 rounded bg-white/10 cursor-pointer">✕</button>
+                </div>
+                <div class="relative w-36 h-36 mx-auto">
+                  <div id="wheelDisc" class="w-full h-full rounded-full border-4 border-fuchsia-400 flex items-center justify-center text-xs font-black text-white shadow-lg transition-transform duration-[1800ms] ease-out"
+                       style="background: conic-gradient(#10b981 0 45deg,#f59e0b 45deg 90deg,#6366f1 90deg 135deg,#ef4444 135deg 180deg,#06b6d4 180deg 225deg,#a855f7 225deg 270deg,#eab308 270deg 315deg,#ec4899 315deg 360deg);">
+                    <span class="bg-black/75 px-2 py-1 rounded-full">SPIN</span>
+                  </div>
+                  <div class="absolute -top-2 left-1/2 -translate-x-1/2 text-amber-300 text-base">▼</div>
+                </div>
+                <p id="wheelResult" class="text-xs font-bold text-amber-300 min-h-[18px]"></p>
+                <div class="flex gap-2">
+                  <button id="spinFreeBtn" class="flex-1 py-2 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs cursor-pointer">Крутить</button>
+                  <button id="spinAdBtn" class="flex-1 py-2 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ Ещё раз</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Leaderboard Modal -->
+            <div id="leadersOverlay" class="hidden absolute inset-0 z-40 flex flex-col p-4 glass pop-in">
+              <div class="flex items-center justify-between pb-2 border-b border-sky-500/25">
+                <h3 class="font-extrabold text-sm text-sky-300">🏆 Таблица рекордов</h3>
+                <button id="closeLeadersBtn" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 cursor-pointer">✕</button>
+              </div>
+              <div id="leadersList" class="mt-2.5 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+            </div>
+
+            <!-- Medals / Achievements Modal -->
+            <div id="medalsOverlay" class="hidden absolute inset-0 z-40 flex flex-col p-4 glass pop-in">
+              <div class="flex items-center justify-between pb-2 border-b border-cyan-500/25">
+                <h3 class="font-extrabold text-sm text-cyan-300">🏅 <span data-i18n="medalsTitle">Медали и достижения</span></h3>
+                <button id="closeMedalsBtn" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 cursor-pointer">✕</button>
+              </div>
+              <div id="medalsList" class="mt-2.5 space-y-2 overflow-y-auto flex-1"></div>
+            </div>
+
+            <!-- Full Shop Overlay (4 Tabs: Weapons | Upgrades | Gear | Skins) -->
+            <div id="shopOverlay" class="hidden absolute inset-0 flex flex-col p-3 glass z-30">
+              <div class="flex items-center justify-between pb-2 border-b border-emerald-500/25">
+                <h3 class="font-extrabold text-sm text-lime-400">🛒 <span data-i18n="shop">Магазин</span></h3>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-amber-400 tabular-nums">\$<span id="shopMoney">0</span></span>
+                  <button id="closeShopBtn" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 cursor-pointer">✕</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-4 gap-1 mt-2 text-[11px]">
+                <button data-stab="weapons" class="py-1.5 rounded-lg bg-lime-500 text-slate-950 font-bold cursor-pointer">Стволы</button>
+                <button data-stab="upgrades" class="py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer">Апгр.</button>
+                <button data-stab="gear" class="py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer">Вещи</button>
+                <button data-stab="skins" class="py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer">Скины</button>
+              </div>
+              <div id="shopBody" class="mt-2 space-y-2 overflow-y-auto flex-1 pr-0.5"></div>
+              <div class="pt-2 border-t border-white/10 flex gap-2">
+                <button id="shopCrateBtn" class="flex-1 py-2 rounded-lg bg-purple-500 text-white text-xs font-extrabold cursor-pointer">▶ 📦 Сундук</button>
+                <button id="shopPlayBtn" class="flex-1 py-2 rounded-lg bg-lime-500 text-slate-950 text-xs font-extrabold cursor-pointer" data-i18n="play">В БОЙ</button>
+              </div>
+            </div>
+
+            <!-- Pause Overlay -->
+            <div id="pauseOverlay" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center p-5 glass pop-in">
+              <div class="w-full max-w-[260px] bg-[#0e1512] border border-emerald-500/30 rounded-2xl p-4 text-center space-y-2 shadow-2xl">
+                <h3 class="text-lg font-extrabold text-lime-400">ПАУЗА</h3>
+                <button id="resumeBtn" class="w-full py-2.5 rounded-xl bg-lime-500 text-slate-950 text-xs font-bold cursor-pointer">Продолжить</button>
+                <button id="pauseHealAdBtn" class="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold cursor-pointer">▶ 100% HP + 1 граната</button>
+                <button id="pauseExitBtn" class="w-full py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">В меню</button>
+              </div>
+            </div>
+
+            <!-- Victory Overlay -->
+            <div id="victoryOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center glass pop-in z-20">
+              <div class="w-full bg-[#0e1512] border border-lime-400/50 rounded-2xl p-4 shadow-2xl space-y-3">
+                <div>
+                  <p class="text-xs uppercase tracking-widest text-lime-400 font-bold" data-i18n="cleared">Сектор зачищен!</p>
+                  <p class="text-2xl font-black mt-0.5 text-white" id="vicTitle">СЕКТОР 1</p>
+                  <p class="text-xs text-slate-300 mt-1">☠ <b id="vicKills">0</b> · <b class="text-amber-400 tabular-nums">\$<span id="vicReward">0</span></b></p>
+                </div>
+                <button id="vicDoubleBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 (+\$<span id="vicRewardBonus">0</span>)</button>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="vicShopBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold cursor-pointer">🛒 Магазин</button>
+                  <button id="vicNextBtn" class="py-2 rounded-xl bg-lime-500 text-slate-950 text-xs font-extrabold cursor-pointer">Дальше →</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Game Over Overlay -->
+            <div id="gameOverOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center glass pop-in z-20">
+              <div class="w-full bg-[#0e1512] border border-rose-500/40 rounded-2xl p-4 shadow-2xl space-y-3">
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-rose-400 font-bold" data-i18n="dead">Боец погиб</p>
+                  <p class="text-3xl font-black tabular-nums mt-0.5 text-white" id="goKills">0</p>
+                  <p class="text-xs text-slate-300 mt-1">☠ пауков · \$<b class="text-amber-400 tabular-nums" id="goMoney">0</b></p>
+                </div>
+                <div class="space-y-2">
+                  <button id="reviveBtn" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs cursor-pointer">▶ Второе дыхание + 100% HP</button>
+                  <button id="doubleMoneyBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 (\$<span id="goMoneyX2">0</span>)</button>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button id="goShopBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">🛒</button>
+                  <button id="menuBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">Меню</button>
+                  <button id="restartBtn" class="py-2 rounded-xl bg-lime-500 text-slate-950 text-xs font-bold cursor-pointer">Снова</button>
+                </div>
+                <p id="interstitialHint" class="text-[11px] text-slate-400"></p>
+              </div>
+            </div>
+
+            <!-- Ad Modal (Preview only) -->
+            <div id="adModal" class="hidden absolute inset-0 z-50 bg-black/95 text-white flex flex-col justify-between p-4 pop-in">
+              <div class="flex items-center justify-between text-xs">
+                <span id="adBadge" class="px-2 py-0.5 rounded bg-white/15 font-semibold">AD</span>
+                <span id="adTimerText" class="font-mono tabular-nums text-white/80">2с</span>
+              </div>
+              <div class="text-center space-y-3 my-auto">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-lime-500 to-emerald-700 flex items-center justify-center text-2xl shadow-lg">★</div>
+                <div>
+                  <p class="text-xs uppercase tracking-widest text-lime-300 font-semibold" id="adNetworkName">AdMob</p>
+                  <h3 class="text-lg font-bold mt-1" id="adTitle">Тестовая реклама</h3>
+                  <p class="text-xs text-white/70 mt-1">Награда выдаётся строго в OnUserEarnedReward()</p>
+                </div>
+                <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden max-w-[220px] mx-auto">
+                  <div id="adProgressBar" class="h-full bg-lime-400 transition-all duration-100" style="width:0%"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span id="adEcpmTag" class="text-xs font-mono text-white/60">eCPM: \$0.00</span>
+                <div class="flex gap-2">
+                  <button id="adCancelBtn" class="hidden px-3 py-1.5 rounded-lg bg-white/15 text-xs cursor-pointer">Отмена</button>
+                  <button id="adCloseBtn" class="hidden px-4 py-1.5 rounded-lg bg-lime-500 text-slate-950 text-xs font-bold cursor-pointer">Забрать</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex overflow-x-auto border-t border-emerald-500/20 bg-[#0b120f] text-[10px]" id="weaponBar"></div>
+          <div id="bannerSlot" class="h-[44px] border-t border-white/10 bg-[#070b09] flex items-center justify-between px-3 text-xs transition-all">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-400/20 text-amber-400 border border-amber-400/30">AD</span>
+              <span class="truncate text-slate-300">Adaptive Banner (menu only)</span>
+            </div>
+            <span class="font-mono text-slate-400" id="bannerState">ON</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Monetization & Telemetry Sidebar -->
+      <div class="demo-sidebar lg:col-span-6 space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Доход</p><p class="text-xl font-extrabold tabular-nums text-lime-400" id="kpiRevenue">\$0.000</p></div>
+          <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Rewarded</p><p class="text-xl font-extrabold tabular-nums" id="kpiRewarded">0</p></div>
+          <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Interstitial</p><p class="text-xl font-extrabold tabular-nums" id="kpiInterstitial">0</p></div>
+          <div class="p-3 rounded-xl bg-[#0e1512] border border-emerald-500/20"><p class="text-xs text-slate-400">Ранг / ☠</p><p class="text-lg font-extrabold tabular-nums text-amber-400" id="kpiBest">1 / 0</p></div>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0e1512] border border-emerald-500/20 space-y-3 text-xs">
+          <div class="flex items-center justify-between"><h2 class="font-bold text-sm text-emerald-300">AdManager (Remote Config)</h2><span class="px-2 py-0.5 rounded bg-lime-500/15 text-lime-300 font-semibold">Starter Pack + ILRD</span></div>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="marketSelect" class="px-2 py-1.5 rounded bg-[#070a09] border border-white/15 text-white outline-none">
+              <option value="cis">СНГ / KZ</option><option value="tier1">Tier-1</option><option value="mix">Mix</option>
+            </select>
+            <label class="space-y-1"><span class="text-slate-400 flex justify-between"><span>Cap</span><b id="cfgCapVal">45с</b></span><input id="cfgCap" type="range" min="15" max="120" step="15" value="45" class="w-full accent-lime-400" /></label>
+            <label class="space-y-1"><span class="text-slate-400 flex justify-between"><span>Grace</span><b id="cfgGraceVal">2</b></span><input id="cfgGrace" type="range" min="0" max="5" step="1" value="2" class="w-full accent-lime-400" /></label>
+          </div>
+          <button id="starterPackBtn" class="w-full py-2 rounded-lg bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold cursor-pointer">🔥 Starter Pack · \$1.99 (+500\$, Дробовик, 5 гранат, No Ads)</button>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0e1512] border border-emerald-500/20 space-y-2">
+          <h2 class="font-bold text-sm">Лог аналитики</h2>
+          <div id="eventLog" class="h-44 overflow-y-auto space-y-1 font-mono text-xs bg-[#070a09] p-2.5 rounded-lg border border-white/10"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const HAS_ANDROID = typeof window.AndroidAds !== 'undefined';
+    if (HAS_ANDROID) { document.body.classList.add('is-android'); const b = document.getElementById('bannerSlot'); if (b) b.style.display = 'none'; }
+    let pendingRew = null, pendingInt = null;
+    window.__onAdRewardEarned = () => { if (pendingRew) { SFX.reward(); const f = pendingRew; pendingRew = null; f(); } };
+    window.__onAdRewardCancelled = () => { pendingRew = null; };
+    window.__onInterstitialClosed = () => { if (pendingInt) { const f = pendingInt; pendingInt = null; f(); } };
+
+    const vibrate = (ms) => { try { navigator.vibrate?.(ms); } catch (_) {} };
+
+    // Localization RU / KZ / EN
+    const I18N = {
+      ru: { left:'Цель', rank:'Ранг', daily:'Бонус', dailyTitle:'Ежедневный бонус (7 дней)', medalsTitle:'Медали и достижения', campaign:'КАМПАНИЯ', survival:'ВЫЖИВАНИЕ', play:'В БОЙ', shop:'Магазин', crate:'Сундук', minigunAd:'Миниган', claim:'Забрать', cleared:'Сектор зачищен!', dead:'Боец погиб' },
+      kz: { left:'Мақсат', rank:'Дәреже', daily:'Бонус', dailyTitle:'Күнделікті бонус (7 күн)', medalsTitle:'Медальдар мен жетістіктер', campaign:'КАМПАНИЯ', survival:'АМАН ҚАЛУ', play:'ҰРЫСҚА', shop:'Дүкен', crate:'Сандық', minigunAd:'Миниган', claim:'Алу', cleared:'Сектор тазартылды!', dead:'Сарбаз қаза тапты' },
+      en: { left:'Goal', rank:'Rank', daily:'Daily', dailyTitle:'7-Day Daily Bonus', medalsTitle:'Medals & Achievements', campaign:'CAMPAIGN', survival:'SURVIVAL', play:'DEPLOY', shop:'Shop', crate:'Crate', minigunAd:'Minigun', claim:'Claim', cleared:'Sector Cleared!', dead:'Soldier Down' }
+    };
+    const LANGS = ['ru', 'kz', 'en'];
+    let langIdx = 0;
+    function applyLang() {
+      const code = LANGS[langIdx], dict = I18N[code];
+      document.getElementById('langBtn').textContent = code.toUpperCase();
+      document.querySelectorAll('[data-i18n]').forEach(el => { if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n]; });
+    }
+
+    // SFX
+    const SFX = {
+      enabled: true, ctx: null,
+      init() { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx?.state === 'suspended') this.ctx.resume(); },
+      tone(f, d, t = 'square', g = 0.042, s = null) {
+        if (!this.enabled) return; this.init(); if (!this.ctx) return;
+        const n = this.ctx.currentTime, o = this.ctx.createOscillator(), gn = this.ctx.createGain();
+        o.type = t; o.frequency.setValueAtTime(f, n); if (s) o.frequency.exponentialRampToValueAtTime(s, n + d);
+        gn.gain.setValueAtTime(g, n); gn.gain.exponentialRampToValueAtTime(0.001, n + d);
+        o.connect(gn); gn.connect(this.ctx.destination); o.start(n); o.stop(n + d);
+      },
+      shoot(id) {
+        if (id === 'shotgun') this.tone(155, 0.14, 'sawtooth', 0.075, 34);
+        else if (id === 'minigun') this.tone(440, 0.036, 'square', 0.025, 115);
+        else if (id === 'flame') this.tone(190, 0.06, 'sawtooth', 0.02, 90);
+        else if (id === 'plasma') this.tone(680, 0.11, 'triangle', 0.048, 185);
+        else if (id === 'ak') this.tone(260, 0.07, 'sawtooth', 0.04, 72);
+        else this.tone(360, 0.05, 'sawtooth', 0.028, 95);
+      },
+      boom() { this.tone(105, 0.36, 'sawtooth', 0.1, 26); },
+      squish() { this.tone(145, 0.1, 'sawtooth', 0.035, 48); },
+      crate() { this.tone(190, 0.09, 'square', 0.04, 70); },
+      hurt() { this.tone(125, 0.22, 'sawtooth', 0.075, 42); },
+      pickup() { this.tone(660, 0.1, 'sine', 0.05, 1180); },
+      dash()   { this.tone(520, 0.12, 'triangle', 0.05, 140); },
+      railgun(){ this.tone(920, 0.24, 'sawtooth', 0.08, 120); },
+      heartbeat(){ this.tone(62, 0.11, 'sine', 0.09, 36); setTimeout(()=>this.tone(54, 0.12, 'sine', 0.07, 32), 140); },
+      screech(){ this.tone(420, 0.45, 'sawtooth', 0.03, 180); },
+      reward() { this.tone(523, 0.1, 'triangle', 0.07); setTimeout(() => this.tone(659, 0.1, 'triangle', 0.07), 80); setTimeout(() => this.tone(784, 0.2, 'triangle', 0.08), 160); }
+    };
+
+    // Dynamic Multi-Mode Sci-Fi Soundtrack (Web Audio API — 100% offline for Android APK)
+    // Tracks switch automatically by game mode: menu | campaign | survival | boss
+    const BGM = {
+      enabled: true,
+      started: false,
+      master: null,
+      droneGain: null,
+      noiseBuf: null,
+      timer: null,
+      step: 0,
+      currentMode: 'menu',
+      forcedMode: null, // optional manual override from header button
+
+      // Mode-specific scales, tempos (ms per 16th-ish step) & patterns
+      tracks: {
+        menu: {
+          label: 'База',
+          stepMs: 360,
+          droneHz: 41.20, // E1
+          droneVol: 0.28,
+          vol: 0.14
+        },
+        campaign: {
+          label: 'Кампания',
+          stepMs: 132, // ~114 BPM driving tactical industrial
+          droneHz: 41.20,
+          droneVol: 0.12,
+          vol: 0.22,
+          bass: [41.20, 41.20, 0, 41.20, 49.00, 0, 46.25, 0, 41.20, 41.20, 0, 55.00, 49.00, 0, 43.65, 36.71],
+          arp:  [329.63, 0, 392.00, 0, 493.88, 0, 392.00, 0, 329.63, 0, 440.00, 0, 392.00, 0, 293.66, 0]
+        },
+        survival: {
+          label: 'Выживание',
+          stepMs: 108, // ~139 BPM aggressive fast chase
+          droneHz: 36.71,
+          droneVol: 0.10,
+          vol: 0.24,
+          bass: [36.71, 36.71, 36.71, 38.89, 36.71, 36.71, 43.65, 38.89, 36.71, 36.71, 32.70, 36.71, 49.00, 46.25, 38.89, 36.71],
+          arp:  [293.66, 311.13, 293.66, 0, 440.00, 0, 311.13, 293.66, 293.66, 349.23, 311.13, 0, 261.63, 0, 293.66, 0]
+        },
+        boss: {
+          label: 'Босс',
+          stepMs: 122, // Heavy menacing boss theme
+          droneHz: 32.70, // C1
+          droneVol: 0.16,
+          vol: 0.26,
+          bass: [32.70, 0, 32.70, 0, 34.65, 0, 32.70, 32.70, 24.50, 0, 24.50, 0, 30.87, 0, 32.70, 0],
+          arp:  [130.81, 0, 0, 138.59, 0, 0, 130.81, 0, 196.00, 0, 185.00, 0, 138.59, 0, 130.81, 0]
+        }
+      },
+
+      pickMode() {
+        if (this.forcedMode) return this.forcedMode;
+        if (state.screen !== 'playing') return 'menu';
+        if (boss) return 'boss';
+        return state.mode === 'survival' ? 'survival' : 'campaign';
+      },
+
+      start() {
+        if (!this.enabled || this.started) return;
+        SFX.init();
+        if (!SFX.ctx) return;
+        const ctx = SFX.ctx;
+        this.started = true;
+
+        this.master = ctx.createGain();
+        this.master.gain.setValueAtTime(0.0, ctx.currentTime);
+        this.master.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.8);
+        this.master.connect(ctx.destination);
+
+        // Pre-generate 0.3s white noise buffer for hats/snares
+        const len = Math.floor(ctx.sampleRate * 0.3);
+        this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+
+        // Ambient low drone (stays soft underneath combat tracks)
+        this.droneOsc = ctx.createOscillator();
+        this.droneOsc.type = 'sawtooth';
+        this.droneOsc.frequency.value = 41.20;
+        const dFilt = ctx.createBiquadFilter();
+        dFilt.type = 'lowpass'; dFilt.frequency.value = 135; dFilt.Q.value = 3;
+        this.droneGain = ctx.createGain();
+        this.droneGain.gain.value = 0.28;
+        this.droneOsc.connect(dFilt); dFilt.connect(this.droneGain); this.droneGain.connect(this.master);
+        this.droneOsc.start();
+
+        this.scheduleNext();
+      },
+
+      playKick(t, accent = 1) {
+        const ctx = SFX.ctx;
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(accent > 1 ? 115 : 88, t);
+        o.frequency.exponentialRampToValueAtTime(28, t + 0.12);
+        g.gain.setValueAtTime(0.42 * accent, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.15);
+      },
+
+      playNoiseHit(t, freq, dur, vol) {
+        const ctx = SFX.ctx;
+        const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+        const filt = ctx.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = freq; filt.Q.value = 1.4;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(filt); filt.connect(g); g.connect(this.master);
+        src.start(t); src.stop(t + dur + 0.02);
+      },
+
+      playSynth(t, freq, type, cutoff, dur, vol) {
+        const ctx = SFX.ctx;
+        const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t);
+        f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff, t);
+        f.frequency.exponentialRampToValueAtTime(Math.max(70, cutoff * 0.25), t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(f); f.connect(g); g.connect(this.master);
+        o.start(t); o.stop(t + dur + 0.02);
+      },
+
+      scheduleNext() {
+        const mode = this.pickMode();
+        if (mode !== this.currentMode) {
+          this.currentMode = mode;
+          this.step = 0;
+        }
+        const tr = this.tracks[mode];
+
+        if (this.enabled && SFX.ctx && this.master) {
+          const ctx = SFX.ctx, t = ctx.currentTime;
+          const ducked = AdManager.activeAd || state.paused;
+          this.master.gain.setTargetAtTime(ducked ? 0.02 : tr.vol, t, 0.12);
+          this.droneOsc.frequency.setTargetAtTime(tr.droneHz, t, 0.35);
+          this.droneGain.gain.setTargetAtTime(tr.droneVol, t, 0.25);
+
+          const s = this.step % 16;
+
+          if (mode === 'menu') {
+            // Sparse eerie sonar ping in empty dark corridors
+            if (s === 2 || s === 10) {
+              const pf = s === 2 ? 329.63 : 246.94;
+              this.playSynth(t, pf, 'sine', 900, 0.9, 0.10);
+            }
+          } else if (mode === 'campaign') {
+            // Tactical driving industrial rock/electro beat
+            if (s === 0 || s === 6 || s === 8 || s === 14) this.playKick(t, s % 8 === 0 ? 1.1 : 0.9);
+            if (s === 4 || s === 12) this.playNoiseHit(t, 1600, 0.11, 0.22); // crisp snare
+            if (s % 2 === 1) this.playNoiseHit(t, 6500, 0.04, 0.07); // tight hi-hat
+            const bf = tr.bass[s]; if (bf) this.playSynth(t, bf, 'sawtooth', 420, 0.14, 0.26);
+            const af = tr.arp[s];  if (af) this.playSynth(t, af, 'triangle', 1200, 0.12, 0.08);
+          } else if (mode === 'survival') {
+            // Fast aggressive horde chase beat
+            if (s % 4 === 0 || s === 10 || s === 14) this.playKick(t, 1.15);
+            if (s === 4 || s === 12) this.playNoiseHit(t, 1900, 0.10, 0.26);
+            this.playNoiseHit(t, 7200, 0.03, s % 2 === 0 ? 0.05 : 0.09);
+            const bf = tr.bass[s]; if (bf) this.playSynth(t, bf, 'sawtooth', 640, 0.10, 0.28);
+            const af = tr.arp[s];  if (af) this.playSynth(t, af, 'square', 1400, 0.09, 0.07);
+          } else if (mode === 'boss') {
+            // Heavy menacing boss battle slam + alarm pulse
+            if (s === 0 || s === 3 || s === 8 || s === 11) this.playKick(t, 1.3);
+            if (s === 4 || s === 12) this.playNoiseHit(t, 1100, 0.18, 0.30);
+            const bf = tr.bass[s]; if (bf) this.playSynth(t, bf, 'sawtooth', 520, 0.20, 0.34);
+            const af = tr.arp[s];  if (af) this.playSynth(t, af, 'sawtooth', 900, 0.16, 0.14);
+          }
+
+          this.step = (this.step + 1) % 16;
+        }
+
+        this.timer = setTimeout(() => this.scheduleNext(), tr.stepMs);
+      },
+
+      cycleTrack() {
+        const order = [null, 'campaign', 'survival', 'boss', 'menu'];
+        const next = order[(order.indexOf(this.forcedMode) + 1) % order.length];
+        this.forcedMode = next;
+        this.step = 0;
+        if (!this.started && this.enabled) this.start();
+        return next ? this.tracks[next].label : 'Авто';
+      },
+
+      setEnabled(on) {
+        this.enabled = on;
+        if (on && !this.started) { this.start(); return; }
+        if (this.master && SFX.ctx) {
+          this.master.gain.setTargetAtTime(on ? 0.18 : 0.0, SFX.ctx.currentTime, 0.15);
+        }
+      }
+    };
+
+
+    // AdManager
+    const MARKETS = {
+      cis:   { nets: ['Yandex Ads', 'AdMob', 'Mintegral'], ecpm: { rewarded: [3.5, 7.2], interstitial: [1.5, 3.2] } },
+      tier1: { nets: ['AppLovin MAX', 'AdMob'],            ecpm: { rewarded: [19, 38],   interstitial: [9.5, 19] } },
+      mix:   { nets: ['MAX', 'AdMob', 'Yandex'],           ecpm: { rewarded: [8.5, 16.5],interstitial: [4.0, 8.5] } }
+    };
+    const AdManager = {
+      market: 'cis', capSec: 45, graceRuns: 2, isAdsRemoved: false,
+      lastIntAt: 0, runs: 0, rewCount: 0, intCount: 0, adRev: 0, iapRev: 0, activeAd: false,
+      randEcpm(f) { const [a, b] = MARKETS[this.market].ecpm[f]; return +(a + Math.random() * (b - a)).toFixed(2); },
+      log(ev, msg = '', tone = 'default') {
+        const box = document.getElementById('eventLog'); if (!box) return;
+        const ts = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+        const c = tone === 'good' ? 'text-lime-400' : tone === 'warn' ? 'text-amber-400' : 'text-cyan-300';
+        const d = document.createElement('div');
+        d.innerHTML = `<span class="text-slate-500">[${ts}]</span> <span class="${c}"><b>${ev}</b> ${msg}</span>`;
+        box.prepend(d); while (box.children.length > 35) box.lastChild.remove();
+      },
+      canShowInt() {
+        if (this.isAdsRemoved) return { ok: false, r: 'ads_removed' };
+        if (this.runs < this.graceRuns) return { ok: false, r: `grace (${this.runs}/${this.graceRuns})` };
+        const el = (Date.now() - this.lastIntAt) / 1000;
+        if (this.lastIntAt > 0 && el < this.capSec) return { ok: false, r: `cap (${Math.ceil(this.capSec - el)}с)` };
+        return { ok: true, r: 'ready' };
+      },
+      showRewarded(pl, title, onOk) {
+        if (HAS_ANDROID) { pendingRew = onOk; window.AndroidAds.showRewarded(pl); return; }
+        if (this.activeAd) return;
+        const ecpm = this.randEcpm('rewarded'), net = MARKETS[this.market].nets[0];
+        this.openModal('REWARDED VIDEO', 1800, net, title, ecpm, true, () => {
+          this.rewCount++; this.adRev += ecpm / 1000; this.lastIntAt = Date.now();
+          this.log('rewarded_paid', `${pl} \$${ecpm.toFixed(2)}`, 'good'); SFX.reward(); onOk?.(); updateHUD();
+        });
+      },
+      maybeShowInt(onDone) {
+        if (HAS_ANDROID) { pendingInt = onDone; window.AndroidAds.maybeShowInterstitial('gameover'); return; }
+        const c = this.canShowInt(); if (!c.ok) { this.log('int_skip', c.r, 'warn'); onDone?.(); return; }
+        const ecpm = this.randEcpm('interstitial');
+        this.openModal('INTERSTITIAL AD', 1400, MARKETS[this.market].nets[0], 'Межстраничная реклама', ecpm, false, () => {
+          this.intCount++; this.adRev += ecpm / 1000; this.lastIntAt = Date.now();
+          this.log('int_paid', `\$${ecpm.toFixed(2)}`, 'good'); onDone?.(); updateHUD();
+        });
+      },
+      showAppOpen() {
+        if (HAS_ANDROID) { window.AndroidAds.maybeShowAppOpen(); return; }
+        if (this.isAdsRemoved || this.runs === 0) return;
+        const ecpm = this.randEcpm('interstitial');
+        this.openModal('APP OPEN AD', 1400, 'AdMob', 'Возврат в игру', ecpm, false, () => { this.adRev += ecpm / 1000; updateHUD(); });
+      },
+      setBanner(v) {
+        if (HAS_ANDROID) { window.AndroidAds.setBannerVisible(v); return; }
+        const s = document.getElementById('bannerSlot'); if (!s) return;
+        s.style.opacity = this.isAdsRemoved ? '0.4' : (v ? '1' : '0.2');
+        document.getElementById('bannerState').textContent = this.isAdsRemoved ? 'VIP' : (v ? 'ON' : 'OFF');
+      },
+      openModal(type, ms, net, title, ecpm, allowCancel, onOk) {
+        this.activeAd = true;
+        const m = document.getElementById('adModal'), bar = document.getElementById('adProgressBar');
+        const cBtn = document.getElementById('adCancelBtn'), okBtn = document.getElementById('adCloseBtn');
+        document.getElementById('adBadge').textContent = type;
+        document.getElementById('adNetworkName').textContent = net;
+        document.getElementById('adTitle').textContent = title;
+        document.getElementById('adEcpmTag').textContent = `eCPM: \$${ecpm.toFixed(2)}`;
+        bar.style.width = '0%'; okBtn.classList.add('hidden'); cBtn.classList.toggle('hidden', !allowCancel);
+        m.classList.remove('hidden');
+        const t0 = performance.now(); let done = false;
+        const tick = () => {
+          if (!this.activeAd || done) return;
+          const el = performance.now() - t0;
+          bar.style.width = Math.min(100, (el / ms) * 100) + '%';
+          document.getElementById('adTimerText').textContent = el >= ms ? 'OK' : `${Math.ceil((ms - el) / 1000)}с`;
+          if (el >= ms) { done = true; cBtn.classList.add('hidden'); okBtn.classList.remove('hidden'); return; }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        okBtn.onclick = () => { m.classList.add('hidden'); this.activeAd = false; onOk?.(); };
+        cBtn.onclick = () => { done = true; m.classList.add('hidden'); this.activeAd = false; };
+      }
+    };
+
+    // Data: 5 Unique Maps, 6 Weapons, 5 Upgrades, 5 Skins, 7-day Daily, Medals
+    const WORLD_W = 1080, WORLD_H = 1080, VW = 440, VH = 550;
+    const OUTER_WALLS = [
+      { x: 0, y: 0, w: WORLD_W, h: 26, kind: 'wall' },
+      { x: 0, y: WORLD_H - 26, w: WORLD_W, h: 26, kind: 'wall' },
+      { x: 0, y: 0, w: 26, h: WORLD_H, kind: 'wall' },
+      { x: WORLD_W - 26, y: 0, w: 26, h: WORLD_H, kind: 'wall' }
+    ];
+    const SECTORS = [
+      { id: 1, name: 'Шлюз', target: 18, bosses: 0, nests: 2, barrels: 5, reward: 150, spawnRate: 44, hpMult: 1.0,
+        walls: [{x:240,y:210,w:190,h:34,kind:'wall'},{x:650,y:210,w:190,h:34,kind:'wall'},{x:240,y:836,w:190,h:34,kind:'wall'},{x:650,y:836,w:190,h:34,kind:'wall'},{x:400,y:400,w:48,h:48,kind:'pillar'},{x:632,y:400,w:48,h:48,kind:'pillar'},{x:400,y:632,w:48,h:48,kind:'pillar'},{x:632,y:632,w:48,h:48,kind:'pillar'}] },
+      { id: 2, name: 'Ангар', target: 28, bosses: 0, nests: 3, barrels: 6, reward: 240, spawnRate: 36, hpMult: 1.2,
+        walls: [{x:180,y:300,w:34,h:460,kind:'wall'},{x:866,y:300,w:34,h:460,kind:'wall'},{x:380,y:260,w:320,h:30,kind:'cover'},{x:380,y:790,w:320,h:30,kind:'cover'},{x:516,y:516,w:48,h:48,kind:'pillar'}] },
+      { id: 3, name: 'Реактор', target: 36, bosses: 1, nests: 3, barrels: 7, reward: 350, spawnRate: 32, hpMult: 1.4,
+        walls: [{x:320,y:320,w:110,h:30,kind:'wall'},{x:650,y:320,w:110,h:30,kind:'wall'},{x:320,y:730,w:110,h:30,kind:'wall'},{x:650,y:730,w:110,h:30,kind:'wall'},{x:320,y:350,w:30,h:110,kind:'wall'},{x:730,y:350,w:30,h:110,kind:'wall'},{x:320,y:620,w:30,h:110,kind:'wall'},{x:730,y:620,w:30,h:110,kind:'wall'}] },
+      { id: 4, name: 'Лаборатория', target: 46, bosses: 1, nests: 4, barrels: 7, reward: 480, spawnRate: 26, hpMult: 1.65,
+        walls: [{x:250,y:200,w:30,h:240,kind:'wall'},{x:525,y:160,w:30,h:220,kind:'wall'},{x:800,y:200,w:30,h:240,kind:'wall'},{x:250,y:640,w:30,h:240,kind:'wall'},{x:525,y:700,w:30,h:220,kind:'wall'},{x:800,y:640,w:30,h:240,kind:'wall'}] },
+      { id: 5, name: 'Гнездо', target: 58, bosses: 2, nests: 5, barrels: 8, reward: 750, spawnRate: 22, hpMult: 1.9,
+        walls: [{x:360,y:360,w:46,h:46,kind:'pillar'},{x:674,y:360,w:46,h:46,kind:'pillar'},{x:360,y:674,w:46,h:46,kind:'pillar'},{x:674,y:674,w:46,h:46,kind:'pillar'},{x:160,y:515,w:90,h:40,kind:'cover'},{x:830,y:515,w:90,h:40,kind:'cover'}] }
+    ];
+    let WALLS = [...OUTER_WALLS, ...SECTORS[0].walls];
+
+    const WEAPONS = [
+      { id:'smg',     name:'SMG-9',         short:'1.SMG',  desc:'Базовый автомат',      dmg:16, rate:8,  spread:0.08, pellets:1, spd:12,  color:'#fde047', ammo:Infinity, maxAmmo:Infinity, ammoPrice:0,  price:0,   unlocked:true },
+      { id:'shotgun', name:'Дробовик M4',   short:'2.ДРОБ', desc:'6 дробин + отброс',    dmg:18, rate:25, spread:0.36, pellets:6, spd:10.5,color:'#fb923c', ammo:48,       maxAmmo:72,       ammoPrice:30, price:110, unlocked:false },
+      { id:'ak',      name:'Винтовка AK-7', short:'3.AK-7', desc:'Высокий урон',         dmg:32, rate:10, spread:0.05, pellets:1, spd:14,  color:'#fef08a', ammo:90,       maxAmmo:150,      ammoPrice:40, price:190, unlocked:false },
+      { id:'minigun', name:'Миниган XM',    short:'4.МИНИ', desc:'Ураганный темп',       dmg:14, rate:3,  spread:0.14, pellets:1, spd:14,  color:'#facc15', ammo:260,      maxAmmo:400,      ammoPrice:55, price:280, unlocked:false },
+      { id:'flame',   name:'Огнемёт',       short:'5.ОГН',  desc:'Сжигает толпу вблизи', dmg:22, rate:4,  spread:0.32, pellets:2, spd:6.5, color:'#f97316', ammo:180,      maxAmmo:280,      ammoPrice:45, price:340, unlocked:false, flame:true },
+      { id:'plasma',  name:'Плазмомёт',     short:'6.ПЛАЗ', desc:'Пробивает насквозь',   dmg:54, rate:15, spread:0.04, pellets:1, spd:12,  color:'#38bdf8', ammo:55,       maxAmmo:90,       ammoPrice:60, price:420, unlocked:false, pierce:true },
+      { id:'railgun', name:'Рельсотрон',    short:'7.РЕЛЬС',desc:'Мгновенный луч сквозь всех', dmg:120, rate:34, spread:0, pellets:1, spd:0, color:'#22d3ee', ammo:20, maxAmmo:35, ammoPrice:80, price:550, unlocked:false, rail:true }
+    ];
+    const UPGRADES = [
+      { key:'armor',  name:'Бронежилет',       desc:'+25 макс. HP',      max:5, base:60, step:65 },
+      { key:'speed',  name:'Тактич. ботинки',  desc:'+8% скорости',      max:5, base:55, step:60 },
+      { key:'damage', name:'Бронеб. патроны',  desc:'+15% урона',        max:5, base:70, step:75 },
+      { key:'med',    name:'Полевая медицина', desc:'+15 HP к аптечкам', max:4, base:50, step:55 },
+      { key:'radar',  name:'Оптика и фонарь',  desc:'+45 дальность',     max:4, base:50, step:55 },
+      { key:'bot',    name:'Бот-напарник',     desc:'Стреляет и лечит',  max:3, base:150, step:160 }
+    ];
+    const SKINS = [
+      { id:'recruit', name:'Рекрут',     vest:'#4b5563', helm:'#374151', visor:'#38bdf8', price:0,   unlocked:true },
+      { id:'medic',   name:'Медик',      vest:'#e5e7eb', helm:'#f3f4f6', visor:'#10b981', price:140, unlocked:false },
+      { id:'specops', name:'Спецназ',    vest:'#1e293b', helm:'#0f172a', visor:'#f43f5e', price:220, unlocked:false },
+      { id:'cyborg',  name:'Киборг',     vest:'#0e7490', helm:'#164e63', visor:'#22d3ee', price:300, unlocked:false },
+      { id:'jugg',    name:'Джаггернаут',vest:'#92400e', helm:'#78350f', visor:'#facc15', price:420, unlocked:false }
+    ];
+    const DAILY_REWARDS = [
+      { day:1, label:'\$80', money:80 }, { day:2, label:'2 💣', grenades:2 }, { day:3, label:'\$150', money:150 },
+      { day:4, label:'2 ✚', medkits:2 }, { day:5, label:'1 🔫', turrets:1 }, { day:6, label:'\$280', money:280 }, { day:7, label:'\$500+3💣', money:500, grenades:3 }
+    ];
+    const WHEEL_PRIZES = [
+      { label:'+\$100', apply:()=>{state.money+=100;} },
+      { label:'+2 💣',  apply:()=>{state.gear.grenades+=2;} },
+      { label:'+\$250', apply:()=>{state.money+=250;} },
+      { label:'+1 🔫',  apply:()=>{state.gear.turrets+=1;} },
+      { label:'+\$50',  apply:()=>{state.money+=50;} },
+      { label:'+2 ✚',   apply:()=>{state.gear.medkits+=2;} },
+      { label:'+\$400', apply:()=>{state.money+=400;} },
+      { label:'Рельсотрон!', apply:()=>{WEAPONS[6].unlocked=true;WEAPONS[6].ammo=WEAPONS[6].maxAmmo;} }
+    ];
+    const MEDALS = [
+      { id:'k50',   name:'Охотник',     desc:'Убить 50 пауков',       stat:'totalKills',  target:50,  reward:120 },
+      { id:'k200',  name:'Истребитель', desc:'Убить 200 пауков',      stat:'totalKills',  target:200, reward:300 },
+      { id:'b1',    name:'Убийца Матки',desc:'Победить босса',        stat:'bossKills',   target:1,   reward:180 },
+      { id:'n5',    name:'Сапёр',       desc:'Уничтожить 5 гнёзд',    stat:'nestsBroken', target:5,   reward:160 },
+      { id:'bar10', name:'Подрывник',   desc:'Взорвать 10 бочек',     stat:'barrelsBlown',target:10,  reward:140 }
+    ];
+
+    const state = {
+      screen:'menu', paused:false, ecoGfx:false, mode:'campaign', nightmare:false,
+      selectedSector:1, unlockedSector:1, money:120, bestKills:0,
+      rank:1, xp:0, skinId:'recruit', dailyDay:0, lastDailyDate:'', wheelDate:'',
+      tutorialShown:false, leaders:[],
+      wave:1, kills:0, runMoney:0, weaponIdx:0, pendingMinigun:false, revived:false, doubled:false,
+      shopTab:'weapons',
+      upgrades:{ armor:1, speed:1, damage:1, med:1, radar:1, bot:0 },
+      gear:{ grenades:2, medkits:1, turrets:1 },
+      stats:{ totalKills:0, bossKills:0, nestsBroken:0, barrelsBlown:0 },
+      claimedMedals:[]
+    };
+    const SAVE_KEY = 'sector7_ultimate_v5';
+    try {
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (d) {
+        Object.assign(state, d, { upgrades:{...state.upgrades, ...(d.upgrades||{})}, gear:{...state.gear, ...(d.gear||{})}, stats:{...state.stats, ...(d.stats||{})} });
+        if (Array.isArray(d.unlockedWeapons)) WEAPONS.forEach(w => { if (d.unlockedWeapons.includes(w.id)) w.unlocked = true; });
+        if (Array.isArray(d.unlockedSkins)) SKINS.forEach(s => { if (d.unlockedSkins.includes(s.id)) s.unlocked = true; });
+      }
+    } catch (_) {}
+    const save = () => {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          ...state,
+          unlockedWeapons: WEAPONS.filter(w => w.unlocked).map(w => w.id),
+          unlockedSkins: SKINS.filter(s => s.unlocked).map(s => s.id)
+        }));
+      } catch (_) {}
+    };
+
+    // Canvas & Floor
+    const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
+    const rCanvas = document.getElementById('radarCanvas'), rctx = rCanvas.getContext('2d');
+    canvas.width = VW; canvas.height = VH;
+    const floorCanvas = document.createElement('canvas'); floorCanvas.width = WORLD_W; floorCanvas.height = WORLD_H;
+    const fctx = floorCanvas.getContext('2d');
+
+    const SPAWNS = [{x:90,y:90},{x:540,y:80},{x:990,y:90},{x:85,y:540},{x:995,y:540},{x:90,y:990},{x:540,y:1000},{x:990,y:990}];
+    const BEACONS = [{x:120,y:120,color:'#ef4444',phase:0},{x:960,y:120,color:'#f59e0b',phase:2.1},{x:120,y:960,color:'#f59e0b',phase:1},{x:960,y:960,color:'#ef4444',phase:3.4},{x:540,y:540,color:'#22c55e',phase:0.5}];
+
+    const SECTOR_THEMES = [
+      { base:'#1b201e', a:'#1f2523', b:'#191f1d', tint:'rgba(0,0,0,0)',        dark:0.32, fog:'#020604' }, // С1 Шлюз: холодная сталь
+      { base:'#201f16', a:'#242219', b:'#1c1b14', tint:'rgba(120,80,10,0.08)', dark:0.48, fog:'#060502' }, // С2 Ангар: пыль и ржавчина
+      { base:'#241515', a:'#281818', b:'#1e1212', tint:'rgba(180,25,25,0.12)', dark:0.62, fog:'#090202' }, // С3 Реактор: красный аварийный
+      { base:'#122119', a:'#15261d', b:'#0f1c15', tint:'rgba(60,180,80,0.10)', dark:0.74, fog:'#020804' }, // С4 Лаборатория: токсичный мрак
+      { base:'#17090d', a:'#1b0c10', b:'#13070a', tint:'rgba(190,20,40,0.16)', dark:0.86, fog:'#040102' }  // С5 Гнездо: кромешный хоррор
+    ];
+    function fearLevel() {
+      // 0.0 (С1 старт) -> 1.0 (С5 Гнездо или глубокое Выживание)
+      if (state.mode === 'campaign') return Math.min(1, (state.selectedSector - 1) / 4);
+      return Math.min(1, state.kills / 120);
+    }
+    function rankScale() {
+      const r = Math.max(0, state.rank - 1);
+      return {
+        hp:    1 + r * 0.11, // +11% HP врагов за каждый ранг
+        spd:   1 + Math.min(0.75, r * 0.045), // +4.5% скорости
+        dmg:   1 + r * 0.07, // +7% урона врагов
+        money: 1 + r * 0.07  // +7% награды чтобы честно окупать сложность
+      };
+    }
+
+    function buildFloor() {
+      const sec = SECTORS[state.selectedSector - 1];
+      const th = SECTOR_THEMES[Math.min(SECTOR_THEMES.length - 1, state.selectedSector - 1)];
+      WALLS = [...OUTER_WALLS, ...sec.walls];
+      fctx.fillStyle = th.base; fctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      const tile = 60;
+      for (let y = 0; y < WORLD_H; y += tile) for (let x = 0; x < WORLD_W; x += tile) {
+        fctx.fillStyle = ((x/tile)+(y/tile))%2===0 ? th.a : th.b;
+        fctx.fillRect(x+1, y+1, tile-2, tile-2);
+        fctx.strokeStyle = 'rgba(255,255,255,0.032)'; fctx.strokeRect(x+1, y+1, tile-2, tile-2);
+      }
+      // Subtle sector grime/blood veins on scarier levels
+      if (state.selectedSector >= 3) {
+        fctx.save();
+        fctx.strokeStyle = state.selectedSector >= 5 ? 'rgba(220,38,38,0.16)' : 'rgba(132,204,22,0.10)';
+        fctx.lineWidth = 2;
+        for (let i = 0; i < state.selectedSector * 5; i++) {
+          const sx = Math.random() * WORLD_W, sy = Math.random() * WORLD_H;
+          fctx.beginPath(); fctx.moveTo(sx, sy);
+          fctx.quadraticCurveTo(sx + (Math.random()-0.5)*140, sy + (Math.random()-0.5)*140, sx + (Math.random()-0.5)*220, sy + (Math.random()-0.5)*220);
+          fctx.stroke();
+        }
+        fctx.restore();
+      }
+      fctx.save(); fctx.strokeStyle = state.selectedSector >= 3 ? 'rgba(239,68,68,0.28)' : 'rgba(234,179,8,0.24)'; fctx.lineWidth = 4;
+      fctx.beginPath(); fctx.arc(WORLD_W/2, WORLD_H/2, 72, 0, Math.PI*2); fctx.stroke();
+      fctx.fillStyle = state.selectedSector >= 3 ? 'rgba(248,113,113,0.18)' : 'rgba(234,179,8,0.14)'; fctx.font = '900 20px sans-serif'; fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
+      fctx.fillText(state.mode === 'campaign' ? `С${sec.id}: ${sec.name.toUpperCase()}` : 'SURVIVAL', WORLD_W/2, WORLD_H/2);
+      fctx.restore();
+      fctx.fillStyle = 'rgba(0,0,0,0.45)';
+      WALLS.forEach(w => { if (w.x > 0 && w.y > 0 && w.x+w.w < WORLD_W && w.y+w.h < WORLD_H) fctx.fillRect(w.x+8, w.y+10, w.w, w.h); });
+    }
+    function splatter(x, y, color, cnt = 6, big = false) {
+      fctx.save(); fctx.fillStyle = color;
+      for (let i = 0; i < cnt; i++) {
+        const a = Math.random()*Math.PI*2, r = Math.random()*(big?24:12), sz = (big?4:2)+Math.random()*(big?8:4);
+        fctx.globalAlpha = 0.25 + Math.random()*0.35;
+        fctx.beginPath(); fctx.ellipse(x+Math.cos(a)*r, y+Math.sin(a)*r, sz, sz*0.7, a, 0, Math.PI*2); fctx.fill();
+      }
+      fctx.restore();
+    }
+    function inWall(x, y) { return WALLS.some(w => x >= w.x && x <= w.x+w.w && y >= w.y && y <= w.y+w.h); }
+    function collideWalls(ent, r) {
+      let hit = false;
+      for (const w of WALLS) {
+        const nx = Math.max(w.x, Math.min(ent.x, w.x+w.w)), ny = Math.max(w.y, Math.min(ent.y, w.y+w.h));
+        const dx = ent.x-nx, dy = ent.y-ny, d2 = dx*dx+dy*dy;
+        if (d2 < r*r) {
+          hit = true;
+          if (d2 < 0.0001) ent.y = w.y - r;
+          else { const d = Math.sqrt(d2), p = r - d; ent.x += (dx/d)*p; ent.y += (dy/d)*p; }
+        }
+      }
+      ent.x = Math.max(26+r, Math.min(WORLD_W-26-r, ent.x));
+      ent.y = Math.max(26+r, Math.min(WORLD_H-26-r, ent.y));
+      return hit;
+    }
+    function hasLOS(x1, y1, x2, y2) {
+      const steps = Math.max(2, Math.floor(Math.hypot(x2-x1, y2-y1)/18));
+      for (let i = 1; i < steps; i++) { const t = i/steps; if (inWall(x1+(x2-x1)*t, y1+(y2-y1)*t)) return false; }
+      return true;
+    }
+
+    let player, cam, bot, bullets, acidOrbs, spiders, crates, barrels, nests, pickups, shells, particles, rings, rails, turrets, boss, shake, muzzleFlash, recoil, flashLight, hitBlood, dashCd, blackoutTimer, swarmTimer, eventCd, hbTimer, screechCd, spawnCd, stageKills, stageTarget, bossesLeft, time;
+    let fpsFrames = 0, fpsLast = performance.now();
+    const keys = {}, pointer = { active: false, sx: VW/2, sy: VH/2 };
+
+    const maxHpCalc = () => 100 + (state.upgrades.armor - 1) * 25;
+    const dmgMultCalc = () => (1 + (state.upgrades.damage - 1) * 0.15) * (1 + (state.rank - 1) * 0.03);
+    const spdCalc = () => 3.55 * (1 + (state.upgrades.speed - 1) * 0.08);
+    const rangeCalc = () => 340 + (state.upgrades.radar - 1) * 45;
+    const currentSkin = () => SKINS.find(s => s.id === state.skinId) || SKINS[0];
+
+    function recordLeader() {
+      const entry = {
+        kills: state.kills,
+        sector: state.selectedSector,
+        rank: state.rank,
+        mode: state.nightmare ? 'КОШМАР' : (state.mode === 'survival' ? 'ВЫЖ.' : 'КАМП.'),
+        date: new Date().toLocaleDateString('ru-RU')
+      };
+      state.leaders = [...(state.leaders || []), entry].sort((a, b) => b.kills - a.kills).slice(0, 5);
+    }
+
+    function addXp(amount) {
+      state.xp += amount;
+      const need = state.rank * 100;
+      if (state.xp >= need) { state.xp -= need; state.rank++; state.money += 50; showBanner(`Ранг ${state.rank}! +\$50`); SFX.reward(); }
+    }
+    function burst(x, y, color, cnt = 8) {
+      const max = state.ecoGfx ? Math.ceil(cnt * 0.5) : cnt;
+      for (let i = 0; i < max; i++) {
+        const a = Math.random()*Math.PI*2, s = 1+Math.random()*4;
+        particles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: 1, color, r: 2+Math.random()*2.5 });
+      }
+    }
+    function explodeAt(x, y, radius, dmg) {
+      SFX.boom(); vibrate(45); shake = Math.max(shake, 16); flashLight = { x, y, life: 1 };
+      rings.push({ x, y, r: 10, maxR: radius, life: 1, color: '#fb923c' });
+      burst(x, y, '#f97316', 24); splatter(x, y, '#09090b', 6, true);
+      spiders.forEach(s => { if (Math.hypot(s.x-x, s.y-y) < radius) s.hp -= dmg; });
+      if (boss && Math.hypot(boss.x-x, boss.y-y) < radius+15) boss.hp -= dmg;
+      nests.forEach(n => { if (Math.hypot(n.x-x, n.y-y) < radius) n.hp -= dmg; });
+      barrels.forEach(b => { if (!b.dead && Math.hypot(b.x-x, b.y-y) < radius) { b.dead = true; state.stats.barrelsBlown++; setTimeout(() => explodeAt(b.x, b.y, 135, 160), 90); } });
+    }
+    function showBanner(t) {
+      const el = document.getElementById('waveBanner');
+      document.getElementById('waveBannerText').textContent = t;
+      el.classList.remove('hidden'); setTimeout(() => el.classList.add('hidden'), 1450);
+    }
+
+    function spawnWorldProps() {
+      const sec = SECTORS[state.selectedSector - 1];
+      crates = [{x:310,y:310,hp:30,kind:'ammo'},{x:760,y:310,hp:30,kind:'med'},{x:310,y:760,hp:30,kind:'med'},{x:760,y:760,hp:30,kind:'ammo'}];
+      barrels = [];
+      const bSpots = [{x:480,y:250},{x:600,y:820},{x:280,y:540},{x:800,y:540},{x:460,y:480},{x:620,y:600},{x:160,y:250},{x:920,y:820}];
+      for (let i = 0; i < sec.barrels && i < bSpots.length; i++) if (!inWall(bSpots[i].x, bSpots[i].y)) barrels.push({ ...bSpots[i], hp: 22, dead: false });
+      nests = [];
+      const nSpots = [{x:130,y:150},{x:940,y:150},{x:130,y:920},{x:940,y:920},{x:540,y:150}];
+      for (let i = 0; i < sec.nests && i < nSpots.length; i++) nests.push({ ...nSpots[i], hp: 160 * sec.hpMult, maxHp: 160 * sec.hpMult, cd: 160, pulse: Math.random()*6 });
+    }
+
+    function spawnSpider(ox, oy) {
+      const sp = ox !== undefined ? {x:ox, y:oy} : SPAWNS[Math.floor(Math.random()*SPAWNS.length)];
+      const r = Math.random(), rs = rankScale();
+      const baseSc = state.mode === 'campaign' ? SECTORS[state.selectedSector-1].hpMult : (1 + state.wave * 0.18);
+      const sc = baseSc * rs.hp;
+      const x = sp.x + (Math.random()-0.5)*30, y = sp.y + (Math.random()-0.5)*30;
+      const kChance = Math.min(0.32, 0.16 + fearLevel() * 0.16);
+      if (r < 0.48 - kChance * 0.4) spiders.push({ type:'crawler', x, y, r:12, spd:1.75*rs.spd, hp:30*sc, body:'#1f2937', leg:'#4ade80', eye:'#fef08a', slime:'#4ade80', dmg:Math.round(8*rs.dmg), money:Math.round(7*rs.money), xp:8, phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
+      else if (r < 0.48 + kChance * 0.6) spiders.push({ type:'kamikaze', x, y, r:12, spd:2.55*rs.spd, hp:22*sc, body:'#7c2d12', leg:'#fb923c', eye:'#fef08a', slime:'#f97316', dmg:Math.round(16*rs.dmg), money:Math.round(12*rs.money), xp:14, phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
+      else if (r < 0.86) spiders.push({ type:'hunter', x, y, r:17, spd:1.25*rs.spd, hp:80*sc, body:'#450a0a', leg:'#f87171', eye:'#fde047', slime:'#dc2626', dmg:Math.round(14*rs.dmg), money:Math.round(13*rs.money), xp:18, phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
+      else spiders.push({ type:'spitter', x, y, r:14, spd:1.3*rs.spd, hp:48*sc, body:'#1a2e05', leg:'#a3e635', eye:'#ecfccb', slime:'#84cc16', dmg:Math.round(10*rs.dmg), money:Math.round(10*rs.money), xp:14, fireCd:Math.max(40, Math.round(65/rs.spd)), phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
+    }
+
+    function spawnBoss() {
+      const rs = rankScale();
+      const sc = (state.mode === 'campaign' ? SECTORS[state.selectedSector-1].hpMult : 1.5) * rs.hp;
+      const hp = Math.round(580 * sc), sp = SPAWNS[1];
+      boss = { x:sp.x, y:sp.y, r:30, spd:1.15*rs.spd, hp, maxHp:hp, fireCd:Math.max(32, Math.round(50/rs.spd)), phase:0, angle:0, name:`МАТКА · Р${state.rank}` };
+      document.getElementById('bossName').textContent = boss.name;
+      document.getElementById('bossHud').classList.remove('hidden');
+      showBanner(`⚠ ${boss.name}`);
+    }
+
+    function initRun(revive = false) {
+      if (!revive) {
+        buildFloor(); spawnWorldProps();
+        const sec = SECTORS[state.selectedSector-1];
+        state.wave = 1; state.kills = 0; state.runMoney = 0; state.revived = false; state.doubled = false;
+        bullets = []; acidOrbs = []; spiders = []; pickups = []; shells = []; particles = []; rings = []; rails = []; turrets = [];
+        boss = null; shake = 0; muzzleFlash = 0; recoil = 0; flashLight = null; hitBlood = 0;
+        dashCd = 0; blackoutTimer = 0; swarmTimer = 0; eventCd = 780; hbTimer = 0; screechCd = 420;
+        spawnCd = 20; stageKills = 0; time = 0;
+        stageTarget = state.mode === 'campaign' ? sec.target : 9999;
+        bossesLeft = state.mode === 'campaign' ? sec.bosses : 0;
+        if (state.pendingMinigun) { WEAPONS[3].unlocked = true; WEAPONS[3].ammo = 280; state.weaponIdx = 3; state.pendingMinigun = false; }
+        const mhp = maxHpCalc();
+        player = { x:WORLD_W/2, y:WORLD_H/2, r:12, angle:-Math.PI/2, walkPhase:0, moving:false, hp:mhp, maxHp:mhp, fireCd:0, invuln:55 };
+        bot = { x:player.x-36, y:player.y-20, angle:0, fireCd:0, healCd:180 };
+        cam = { x:player.x-VW/2, y:player.y-VH/2 };
+      } else {
+        player.hp = player.maxHp; player.invuln = 150; acidOrbs = []; hitBlood = 0;
+        explodeAt(player.x, player.y, 140, 120);
+      }
+      renderWeaponBar(); updateHUD();
+    }
+
+    function startGame() {
+      SFX.init(); state.screen = 'playing'; state.paused = false;
+      AdManager.inGameplay = true; AdManager.setBanner(false);
+      ['menuOverlay','gameOverOverlay','victoryOverlay','shopOverlay','pauseOverlay','dailyOverlay','medalsOverlay','wheelOverlay','leadersOverlay'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      ['pauseBtn','radarWrap','gadgetBar'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+      initRun(false);
+      if (!state.tutorialShown) {
+        state.tutorialShown = true; save();
+        const tt = document.getElementById('tutorialToast'); tt.classList.remove('hidden');
+        setTimeout(() => tt.classList.add('hidden'), 6500);
+      }
+      showBanner((state.nightmare ? '☠ КОШМАР · ' : '') + (state.mode === 'campaign' ? `С${state.selectedSector}: ${SECTORS[state.selectedSector-1].name.toUpperCase()}` : 'SURVIVAL'));
+      if (HAS_ANDROID) window.AndroidAds.onRunStart?.();
+    }
+
+    function useDash() {
+      if (state.screen !== 'playing' || state.paused || dashCd > 0) return;
+      dashCd = 165; player.invuln = 26; SFX.dash(); vibrate(20);
+      const a = player.angle;
+      burst(player.x, player.y, '#facc15', 8);
+      for (let i = 0; i < 6; i++) { player.x += Math.cos(a) * 14; player.y += Math.sin(a) * 14; collideWalls(player, player.r); }
+      rings.push({ x: player.x, y: player.y, r: 6, maxR: 34, life: 1, color: '#facc15' });
+    }
+    function useGrenade() { if (state.screen!=='playing'||state.paused||state.gear.grenades<=0) return; state.gear.grenades--; save(); explodeAt(player.x+Math.cos(player.angle)*75, player.y+Math.sin(player.angle)*75, 155, 165*dmgMultCalc()); updateHUD(); }
+    function useMedkit()  { if (state.screen!=='playing'||state.paused||state.gear.medkits<=0||player.hp>=player.maxHp) return; state.gear.medkits--; save(); SFX.pickup(); player.hp=Math.min(player.maxHp, player.hp+55+(state.upgrades.med-1)*15); rings.push({x:player.x,y:player.y,r:8,maxR:48,life:1,color:'#34d399'}); updateHUD(); }
+    function useTurret()  { if (state.screen!=='playing'||state.paused||state.gear.turrets<=0) return; state.gear.turrets--; save(); SFX.pickup(); turrets.push({x:player.x,y:player.y,angle:player.angle,fireCd:0,life:60*25}); updateHUD(); }
+
+    function winSector() {
+      state.screen = 'victory'; AdManager.inGameplay = false; AdManager.setBanner(true); AdManager.runs++;
+      ['bossHud','pauseBtn','radarWrap','gadgetBar'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      const sec = SECTORS[state.selectedSector-1], total = Math.round((sec.reward + state.runMoney) * (state.nightmare ? 2 : 1));
+      state.money += total; state.lastVicReward = total;
+      if (state.kills > state.bestKills) state.bestKills = state.kills;
+      if (state.selectedSector >= state.unlockedSector && state.unlockedSector < SECTORS.length) state.unlockedSector++;
+      recordLeader(); save();
+      document.getElementById('vicTitle').textContent = `СЕКТОР ${sec.id}: ${sec.name.toUpperCase()}`;
+      document.getElementById('vicKills').textContent = state.kills;
+      document.getElementById('vicReward').textContent = total;
+      document.getElementById('vicRewardBonus').textContent = total;
+      document.getElementById('vicDoubleBtn').classList.remove('hidden');
+      document.getElementById('victoryOverlay').classList.remove('hidden');
+      SFX.reward(); updateHUD(); renderSectorPicker();
+    }
+
+    function hurtPlayer(dmg) {
+      if (player.invuln > 0) return;
+      player.hp -= dmg; player.invuln = 30; shake = 9; hitBlood = 0.85; SFX.hurt(); vibrate(35);
+      splatter(player.x, player.y, '#991b1b', 4, false); updateHUD();
+      if (player.hp <= 0) {
+        state.screen = 'gameover'; AdManager.inGameplay = false; AdManager.setBanner(true); AdManager.runs++;
+        ['bossHud','pauseBtn','pauseOverlay','radarWrap','gadgetBar'].forEach(id => document.getElementById(id).classList.add('hidden'));
+        if (state.kills > state.bestKills) state.bestKills = state.kills;
+        state.money += state.runMoney; recordLeader(); save();
+        document.getElementById('goKills').textContent = state.kills;
+        document.getElementById('goMoney').textContent = state.runMoney;
+        document.getElementById('goMoneyX2').textContent = state.runMoney*2;
+        document.getElementById('reviveBtn').classList.toggle('hidden', state.revived);
+        document.getElementById('doubleMoneyBtn').classList.toggle('hidden', state.doubled || state.runMoney <= 0);
+        const chk = AdManager.canShowInt();
+        document.getElementById('interstitialHint').textContent = HAS_ANDROID ? '' : (chk.ok ? 'Interstitial ready' : `Skip: ${chk.r}`);
+        document.getElementById('gameOverOverlay').classList.remove('hidden'); updateHUD();
+      }
+    }
+
+    function update() {
+      time += 0.04;
+      if (shake > 0) shake *= 0.84;
+      if (muzzleFlash > 0) muzzleFlash--;
+      if (recoil > 0) recoil *= 0.7;
+      if (hitBlood > 0) hitBlood = Math.max(0, hitBlood - 0.025);
+      if (flashLight) { flashLight.life -= 0.08; if (flashLight.life <= 0) flashLight = null; }
+      if (state.screen !== 'playing' || state.paused || AdManager.activeAd) return;
+
+      if (dashCd > 0) { dashCd--; document.getElementById('dashCdTxt').textContent = dashCd > 0 ? `${Math.ceil(dashCd/60)}с` : 'OK'; }
+      if (blackoutTimer > 0) blackoutTimer--;
+      if (swarmTimer > 0) swarmTimer--;
+
+      // Random Mini-Events (Blackout or Swarm Rush x2 $)
+      if (--eventCd <= 0) {
+        eventCd = 950 + Math.floor(Math.random() * 450);
+        if (Math.random() < 0.5) {
+          blackoutTimer = 60 * 11;
+          showBanner('⚡ БЛЭКАУТ! СВЕТ ОТКЛЮЧЁН (11с)');
+          SFX.screech();
+        } else {
+          swarmTimer = 60 * 12;
+          showBanner('☠ ВОЛНА РОЯ! x2 ДЕНЬГИ (12с)');
+          for (let i = 0; i < 4; i++) spawnSpider();
+        }
+      }
+
+      // Low-HP Heartbeat & eerie distant screech
+      if (player.hp / player.maxHp < 0.35 && --hbTimer <= 0) {
+        hbTimer = 46; SFX.heartbeat();
+      }
+      if (fearLevel() > 0.25 && --screechCd <= 0) {
+        screechCd = 540 + Math.floor(Math.random() * 380);
+        SFX.screech();
+      }
+
+      // Soldier move (WASD or tethered to hand/pointer)
+      let vx = 0, vy = 0;
+      if (keys['KeyW']||keys['ArrowUp']) vy -= 1; if (keys['KeyS']||keys['ArrowDown']) vy += 1;
+      if (keys['KeyA']||keys['ArrowLeft']) vx -= 1; if (keys['KeyD']||keys['ArrowRight']) vx += 1;
+      const spd = spdCalc();
+      if (vx||vy) { const l = Math.hypot(vx,vy); player.x += (vx/l)*spd; player.y += (vy/l)*spd; player.moving = true; }
+      else if (pointer.active) {
+        const dx = (pointer.sx+cam.x)-player.x, dy = (pointer.sy+cam.y)-player.y, d = Math.hypot(dx,dy);
+        if (d > 8) { const st = Math.min(spd*1.15, d*0.28); player.x += (dx/d)*st; player.y += (dy/d)*st; player.moving = true; } else player.moving = false;
+      } else player.moving = false;
+      if (player.moving) player.walkPhase += 0.24;
+      collideWalls(player, player.r);
+      if (player.invuln > 0) player.invuln--;
+      cam.x += (Math.max(0, Math.min(WORLD_W-VW, player.x-VW/2)) - cam.x) * 0.14;
+      cam.y += (Math.max(0, Math.min(WORLD_H-VH, player.y-VH/2)) - cam.y) * 0.14;
+
+      // Auto-aim LOS (targets spiders, boss, or nests!)
+      const maxR = rangeCalc(), pool = [...(boss?[boss]:[]), ...spiders, ...nests];
+      let target = null, bestD = Infinity;
+      for (const s of pool) {
+        const d = Math.hypot(s.x-player.x, s.y-player.y);
+        if (d < maxR && d < bestD && hasLOS(player.x, player.y, s.x, s.y)) { bestD = d; target = s; }
+      }
+      if (target) {
+        let diff = Math.atan2(target.y-player.y, target.x-player.x) - player.angle;
+        while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
+        player.angle += diff * 0.28;
+      } else if (player.moving && pointer.active) player.angle = Math.atan2((pointer.sy+cam.y)-player.y, (pointer.sx+cam.x)-player.x);
+
+      // Auto-fire (including Railgun instant piercing beam!)
+      const w = WEAPONS[state.weaponIdx], dm = dmgMultCalc();
+      if (player.fireCd > 0) player.fireCd--;
+      if (target && player.fireCd <= 0) {
+        if (w.ammo <= 0) { state.weaponIdx = 0; renderWeaponBar(); }
+        else {
+          player.fireCd = w.rate; if (w.ammo !== Infinity) { w.ammo--; renderWeaponBar(); }
+          muzzleFlash = 3; recoil = w.id === 'shotgun' || w.rail ? 6 : 2.5;
+          if (w.rail) {
+            SFX.railgun(); shake = Math.max(shake, 8);
+            const ex = player.x + Math.cos(player.angle) * 420;
+            const ey = player.y + Math.sin(player.angle) * 420;
+            rails.push({ x1: player.x, y1: player.y, x2: ex, y2: ey, life: 1 });
+            // Hit everything along beam line!
+            const lx = ex - player.x, ly = ey - player.y, l2 = lx*lx + ly*ly;
+            const hitCheck = (ent) => {
+              const t = Math.max(0, Math.min(1, ((ent.x - player.x)*lx + (ent.y - player.y)*ly) / l2));
+              const px = player.x + t*lx, py = player.y + t*ly;
+              return Math.hypot(ent.x - px, ent.y - py) < (ent.r || 16) + 10;
+            };
+            spiders.forEach(s => { if (hitCheck(s)) s.hp -= w.dmg * dm; });
+            nests.forEach(n => { if (hitCheck(n)) n.hp -= w.dmg * dm; });
+            if (boss && hitCheck(boss)) boss.hp -= w.dmg * dm;
+            barrels.forEach(b => { if (!b.dead && hitCheck(b)) { b.dead = true; state.stats.barrelsBlown++; explodeAt(b.x, b.y, 135, 165); } });
+          } else {
+            SFX.shoot(w.id);
+            for (let i = 0; i < w.pellets; i++) {
+              const a = player.angle + (Math.random()-0.5)*w.spread;
+              bullets.push({ x:player.x+Math.cos(player.angle)*20, y:player.y+Math.sin(player.angle)*20, vx:Math.cos(a)*w.spd, vy:Math.sin(a)*w.spd, dmg:w.dmg*dm, color:w.color, pierce:!!w.pierce, flame:!!w.flame, life:w.flame?22:42 });
+            }
+            if (!w.pierce && !w.flame) shells.push({ x:player.x, y:player.y, vx:Math.cos(player.angle+1.5)*2.2, vy:Math.sin(player.angle+1.5)*2.2, life:1 });
+          }
+        }
+      }
+      rails.forEach(r => r.life -= 0.08);
+      rails = rails.filter(r => r.life > 0);
+
+      // Allied Medic Bot AI (shoots small spiders & heals player!)
+      if (state.upgrades.bot > 0 && bot) {
+        bot.angle += 0.04;
+        bot.x += (player.x + Math.cos(bot.angle) * 34 - bot.x) * 0.12;
+        bot.y += (player.y + Math.sin(bot.angle) * 34 - bot.y) * 0.12;
+        if (--bot.healCd <= 0) {
+          bot.healCd = Math.max(90, 210 - state.upgrades.bot * 35);
+          if (player.hp < player.maxHp) { player.hp = Math.min(player.maxHp, player.hp + 4 + state.upgrades.bot * 2); updateHUD(); }
+        }
+        if (--bot.fireCd <= 0) {
+          const bt = boss || spiders.find(s => Math.hypot(s.x-bot.x, s.y-bot.y) < 260 && hasLOS(bot.x, bot.y, s.x, s.y));
+          if (bt) {
+            const ba = Math.atan2(bt.y-bot.y, bt.x-bot.x);
+            bullets.push({ x:bot.x, y:bot.y, vx:Math.cos(ba)*11, vy:Math.sin(ba)*11, dmg:(10 + state.upgrades.bot*5)*dm, color:'#4ade80', life:32 });
+            bot.fireCd = Math.max(12, 26 - state.upgrades.bot * 4);
+          }
+        }
+      }
+
+      // Turrets
+      turrets.forEach(tr => {
+        tr.life--;
+        const t = boss || spiders.find(s => Math.hypot(s.x-tr.x, s.y-tr.y) < 280 && hasLOS(tr.x, tr.y, s.x, s.y));
+        if (t) { tr.angle = Math.atan2(t.y-tr.y, t.x-tr.x); if (--tr.fireCd <= 0) { tr.fireCd = 8; bullets.push({x:tr.x,y:tr.y,vx:Math.cos(tr.angle)*12,vy:Math.sin(tr.angle)*12,dmg:18*dm,color:'#22d3ee',life:36}); } }
+      });
+      turrets = turrets.filter(tr => tr.life > 0);
+
+      // Spawning & Victory
+      const sMult = swarmTimer > 0 ? 0.5 : 1;
+      if (state.mode === 'campaign') {
+        const sec = SECTORS[state.selectedSector-1];
+        if (stageKills + spiders.length < stageTarget && --spawnCd <= 0) { spawnSpider(); spawnCd = Math.round(sec.spawnRate * sMult); }
+        if (stageKills >= stageTarget && spiders.length === 0 && !boss) {
+          if (bossesLeft > 0) { bossesLeft--; spawnBoss(); } else winSector();
+        }
+      } else {
+        if (--spawnCd <= 0 && spiders.length < 24) { spawnSpider(); spawnCd = Math.round(Math.max(14, 44 - state.wave*3) * sMult); }
+        if (state.kills > 0 && state.kills % 28 === 0 && !boss) spawnBoss();
+      }
+
+      // Nests spawn extra spiders periodically
+      nests.forEach(n => {
+        n.pulse += 0.08;
+        if (--n.cd <= 0 && spiders.length < 24) { n.cd = 220; spawnSpider(n.x, n.y); }
+      });
+
+      // Bullets vs Walls, Crates, Barrels, Nests
+      bullets.forEach(b => {
+        b.x += b.vx; b.y += b.vy; b.life--;
+        if (inWall(b.x, b.y)) { b.life = 0; burst(b.x, b.y, b.color, 2); }
+        crates.forEach(c => { if (c.hp>0 && Math.abs(b.x-c.x)<15 && Math.abs(b.y-c.y)<15) { c.hp-=b.dmg; if(!b.pierce)b.life=0; SFX.crate(); if(c.hp<=0){burst(c.x,c.y,'#b45309',8);pickups.push({x:c.x,y:c.y,type:c.kind,life:900});} } });
+        barrels.forEach(br => { if (!br.dead && Math.hypot(b.x-br.x, b.y-br.y)<15) { br.hp-=b.dmg; if(!b.pierce)b.life=0; if(br.hp<=0){br.dead=true; state.stats.barrelsBlown++; explodeAt(br.x, br.y, 135, 165);} } });
+        nests.forEach(n => { if (n.hp>0 && Math.hypot(b.x-n.x, b.y-n.y)<20) { n.hp-=b.dmg; if(!b.pierce)b.life=0; splatter(n.x, n.y, '#a3e635', 2, false); if(n.hp<=0){state.stats.nestsBroken++; state.runMoney+=45; addXp(35); burst(n.x,n.y,'#84cc16',16); SFX.boom();} } });
+      });
+      crates = crates.filter(c => c.hp > 0);
+      barrels = barrels.filter(br => !br.dead);
+      nests = nests.filter(n => n.hp > 0);
+      bullets = bullets.filter(b => b.life > 0);
+
+      acidOrbs.forEach(o => { o.x+=o.vx; o.y+=o.vy; if(inWall(o.x,o.y)) o.hit=true; else if(Math.hypot(o.x-player.x,o.y-player.y)<player.r+5){o.hit=true; hurtPlayer(12);} });
+      acidOrbs = acidOrbs.filter(o => !o.hit && o.x>0 && o.x<WORLD_W && o.y>0 && o.y<WORLD_H);
+
+      // Spiders AI
+      spiders.forEach(s => {
+        const ang = Math.atan2(player.y-s.y, player.x-s.x), d = Math.hypot(player.x-s.x, player.y-s.y);
+        s.phase += 0.22 * s.spd;
+        if (s.type === 'spitter' && d < 200 && hasLOS(s.x, s.y, player.x, player.y)) {
+          s.angle = ang; if (--s.fireCd <= 0) { s.fireCd = 85; acidOrbs.push({x:s.x,y:s.y,vx:Math.cos(ang)*3.5,vy:Math.sin(ang)*3.5}); }
+        } else {
+          const px = s.x, py = s.y; s.x += Math.cos(ang)*s.spd; s.y += Math.sin(ang)*s.spd;
+          if (collideWalls(s, s.r)) { const sa = ang+(Math.PI/2)*s.steer; s.x+=Math.cos(sa)*s.spd*1.1; s.y+=Math.sin(sa)*s.spd*1.1; collideWalls(s, s.r); }
+          s.angle = Math.atan2(s.y-py, s.x-px);
+        }
+        if (d < s.r + player.r) {
+          hurtPlayer(s.dmg);
+          if (s.type === 'kamikaze') { s.hp = 0; }
+        }
+        bullets.forEach(b => { if (b.life>0 && Math.hypot(b.x-s.x,b.y-s.y)<s.r+(b.flame?10:4)) { s.hp-=b.dmg; if(!b.pierce&&!b.flame)b.life=0; splatter(s.x,s.y,s.slime,2,false); } });
+        if (s.hp <= 0) {
+          s.dead = true; SFX.squish();
+          if (s.type === 'kamikaze') explodeAt(s.x, s.y, 95, 70);
+          else { splatter(s.x, s.y, s.slime, 8, true); burst(s.x, s.y, s.slime, 10); }
+          state.kills++; state.stats.totalKills++; stageKills++; state.runMoney += s.money; addXp(s.xp);
+          if (Math.random() < 0.22) pickups.push({x:s.x,y:s.y,type:Math.random()<0.35?'med':Math.random()<0.7?'ammo':'money',life:600});
+          updateHUD();
+        }
+      });
+      spiders = spiders.filter(s => !s.dead);
+
+      if (boss) {
+        const ang = Math.atan2(player.y-boss.y, player.x-boss.x); boss.angle = ang; boss.phase += 0.18;
+        boss.x += Math.cos(ang)*boss.spd; boss.y += Math.sin(ang)*boss.spd; collideWalls(boss, boss.r);
+        if (Math.hypot(player.x-boss.x, player.y-boss.y) < boss.r+player.r) hurtPlayer(18);
+        if (--boss.fireCd <= 0 && hasLOS(boss.x, boss.y, player.x, player.y)) { boss.fireCd = 48; [-0.32,0,0.32].forEach(o => acidOrbs.push({x:boss.x,y:boss.y,vx:Math.cos(ang+o)*3.8,vy:Math.sin(ang+o)*3.8})); }
+        bullets.forEach(b => { if(b.life>0 && Math.hypot(b.x-boss.x,b.y-boss.y)<boss.r+4){boss.hp-=b.dmg; if(!b.pierce)b.life=0;} });
+        const pct = Math.max(0, Math.round((boss.hp/boss.maxHp)*100));
+        document.getElementById('bossHpFill').style.width = pct+'%'; document.getElementById('bossHpText').textContent = pct+'%';
+        if (boss.hp <= 0) { explodeAt(boss.x, boss.y, 160, 0); state.kills+=5; state.stats.totalKills+=5; state.stats.bossKills++; state.runMoney+=120; addXp(90); boss=null; document.getElementById('bossHud').classList.add('hidden'); updateHUD(); }
+      }
+
+      pickups.forEach(pk => {
+        pk.life--;
+        const dx = player.x-pk.x, dy = player.y-pk.y, d = Math.hypot(dx, dy);
+        if (d < 85 && d > 1) { pk.x += (dx/d)*4; pk.y += (dy/d)*4; }
+        if (d < 22) {
+          pk.taken = true; SFX.pickup();
+          if (pk.type === 'med') player.hp = Math.min(player.maxHp, player.hp+35+(state.upgrades.med-1)*10);
+          else if (pk.type === 'money') state.runMoney += 25;
+          else WEAPONS.forEach(wp => { if (wp.unlocked && wp.maxAmmo!==Infinity) wp.ammo=Math.min(wp.maxAmmo, wp.ammo+Math.round(wp.maxAmmo*0.45)); });
+          renderWeaponBar(); updateHUD();
+        }
+      });
+      pickups = pickups.filter(pk => !pk.taken && pk.life > 0);
+      shells.forEach(s => { s.x+=s.vx; s.y+=s.vy; s.life-=0.04; if(s.life<=0){fctx.fillStyle='rgba(234,179,8,0.5)';fctx.fillRect(s.x,s.y,3,2);} });
+      shells = shells.filter(s => s.life > 0);
+      particles.forEach(p => { p.x+=p.vx; p.y+=p.vy; p.life-=0.045; });
+      particles = particles.filter(p => p.life > 0);
+      rings.forEach(rg => { rg.r+=(rg.maxR-rg.r)*0.16; rg.life-=0.05; });
+      rings = rings.filter(rg => rg.life > 0);
+    }
+
+    function drawSpider(s, isBoss = false) {
+      const sc = isBoss ? 2.1 : (s.r/12.5);
+      ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle);
+      ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(-1, 3, 13*sc, 10*sc, 0, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = isBoss ? '#a3e635' : s.leg; ctx.lineWidth = Math.max(1.8, 1.8*sc); ctx.lineCap = 'round';
+      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+        const sw = Math.sin(s.phase+i*1.45+(side===1?Math.PI:0))*3.8*sc, bx=(4-i*3.2)*sc, by=side*4*sc;
+        ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(bx+sw*0.65+(1.5-i)*2.5*sc,side*11*sc); ctx.lineTo(bx+sw+(1.5-i)*4.5*sc,side*16.5*sc); ctx.stroke();
+      }
+      ctx.fillStyle = isBoss ? '#365314' : s.body; ctx.beginPath(); ctx.ellipse(-7*sc,0,8.5*sc,6.5*sc,0,0,Math.PI*2); ctx.fill();
+      if (s.type === 'kamikaze') { ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(-7*sc, 0, 3.5 + Math.sin(time*8)*1.5, 0, Math.PI*2); ctx.fill(); }
+      ctx.fillStyle = isBoss ? '#1a2e05' : s.body; ctx.beginPath(); ctx.ellipse(2*sc,0,6*sc,5*sc,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = isBoss ? '#facc15' : s.eye;
+      ctx.beginPath(); ctx.arc(6.5*sc,-2*sc,1.5*sc,0,Math.PI*2); ctx.arc(6.5*sc,2*sc,1.5*sc,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSoldier(p) {
+      const sk = currentSkin(), step = p.moving ? Math.sin(p.walkPhase)*6.5 : 0;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.beginPath(); ctx.ellipse(0,3,12,13,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#334155'; ctx.beginPath(); ctx.roundRect(-5+step,-7,9,5,2); ctx.roundRect(-5-step,2,9,5,2); ctx.fill();
+      ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.roundRect(-12,-7,6,14,2); ctx.fill();
+      ctx.fillStyle = p.invuln>0&&Math.floor(p.invuln/4)%2===0 ? '#67e8f9' : sk.vest;
+      ctx.beginPath(); ctx.roundRect(-7,-11,13,22,6); ctx.fill();
+      const rx = -recoil, w = WEAPONS[state.weaponIdx];
+      ctx.fillStyle = '#d6b494'; ctx.beginPath(); ctx.arc(10+rx,4,2.8,0,Math.PI*2); ctx.arc(15+rx,1,2.6,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = w.id==='plasma'?'#0284c7':w.id==='flame'?'#c2410c':'#111827';
+      ctx.fillRect(6+rx,0,w.id==='minigun'?24:19,4.5);
+      if (muzzleFlash>0) { ctx.fillStyle=w.id==='plasma'?'#7dd3fc':'#fef08a'; ctx.beginPath(); ctx.arc(27+rx,2.2,8,0,Math.PI*2); ctx.fill(); }
+      ctx.fillStyle = sk.helm; ctx.beginPath(); ctx.arc(0,0,7.2,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = sk.visor; ctx.beginPath(); ctx.roundRect(2.5,-4,4.2,8,2); ctx.fill();
+      ctx.restore();
+    }
+
+    function draw() {
+      fpsFrames++; const now = performance.now();
+      if (now - fpsLast >= 600) { document.getElementById('fpsBadge').textContent = Math.round(fpsFrames*1000/(now-fpsLast)); fpsFrames=0; fpsLast=now; }
+
+      ctx.save(); if (shake>0.4) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+      ctx.translate(-cam.x, -cam.y);
+      ctx.drawImage(floorCanvas, 0, 0);
+
+      if (!state.ecoGfx) BEACONS.forEach(b => {
+        const pulse = 0.08 + Math.max(0, Math.sin(time*2.5+b.phase))*0.14;
+        const g = ctx.createRadialGradient(b.x,b.y,6,b.x,b.y,120);
+        g.addColorStop(0, b.color==='#ef4444'?`rgba(239,68,68,${pulse})`:`rgba(245,158,11,${pulse})`);
+        g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(b.x,b.y,120,0,Math.PI*2); ctx.fill();
+      });
+
+      // Explosive barrels
+      barrels.forEach(br => {
+        ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(br.x, br.y, 13, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#fef08a'; ctx.font = 'bold 10px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('!', br.x, br.y+0.5);
+      });
+      // Alien Egg Nests
+      nests.forEach(n => {
+        const r = 18 + Math.sin(n.pulse)*2;
+        ctx.fillStyle = '#365314'; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#a3e635'; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = '#d9f99d'; ctx.beginPath(); ctx.arc(n.x-5, n.y-4, 4, 0, Math.PI*2); ctx.arc(n.x+5, n.y+3, 4.5, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(n.x-16, n.y-r-8, 32, 4);
+        ctx.fillStyle='#84cc16'; ctx.fillRect(n.x-16, n.y-r-8, 32*(n.hp/n.maxHp), 4);
+      });
+      crates.forEach(c => { ctx.fillStyle=c.kind==='med'?'#065f46':'#78350f'; ctx.fillRect(c.x-13,c.y-13,26,26); ctx.strokeStyle=c.kind==='med'?'#34d399':'#f59e0b'; ctx.lineWidth=2; ctx.strokeRect(c.x-13,c.y-13,26,26); ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(c.kind==='med'?'+':'A',c.x,c.y+0.5); });
+      pickups.forEach(pk => { ctx.fillStyle=pk.type==='med'?'#10b981':pk.type==='money'?'#facc15':'#f59e0b'; ctx.beginPath(); ctx.arc(pk.x,pk.y,9,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#0f172a'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(pk.type==='med'?'+':pk.type==='money'?'$':'A',pk.x,pk.y+0.5); });
+      turrets.forEach(tr => { ctx.save(); ctx.translate(tr.x,tr.y); ctx.fillStyle='#334155'; ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.fill(); ctx.rotate(tr.angle); ctx.fillStyle='#06b6d4'; ctx.fillRect(0,-3,16,6); ctx.restore(); });
+
+      if (pointer.active && state.screen==='playing') {
+        const wx=pointer.sx+cam.x, wy=pointer.sy+cam.y;
+        ctx.strokeStyle='rgba(132,204,22,0.35)'; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(player.x,player.y); ctx.lineTo(wx,wy); ctx.stroke(); ctx.setLineDash([]);
+      }
+      if (!state.ecoGfx) {
+        ctx.save(); ctx.translate(player.x,player.y); ctx.rotate(player.angle);
+        const cone = ctx.createRadialGradient(12,0,8,120,0,240);
+        cone.addColorStop(0, muzzleFlash>0?'rgba(254,240,138,0.36)':'rgba(226,252,232,0.16)');
+        cone.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=cone;
+        ctx.beginPath(); ctx.moveTo(8,0); ctx.arc(0,0,260,-0.45,0.45); ctx.closePath(); ctx.fill(); ctx.restore();
+      }
+      if (flashLight && !state.ecoGfx) {
+        const fg = ctx.createRadialGradient(flashLight.x, flashLight.y, 10, flashLight.x, flashLight.y, 180);
+        fg.addColorStop(0, `rgba(254,240,138,${flashLight.life*0.5})`); fg.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(flashLight.x, flashLight.y, 180, 0, Math.PI*2); ctx.fill();
+      }
+
+      shells.forEach(s => { ctx.fillStyle='#eab308'; ctx.fillRect(s.x,s.y,3,2); });
+      spiders.forEach(s => drawSpider(s, false));
+      if (boss) drawSpider(boss, true);
+      bullets.forEach(b => {
+        if (b.flame) { ctx.fillStyle='rgba(249,115,22,0.75)'; ctx.beginPath(); ctx.arc(b.x,b.y,7+Math.random()*4,0,Math.PI*2); ctx.fill(); }
+        else { ctx.strokeStyle=b.color; ctx.lineWidth=b.pierce?4:2.5; ctx.beginPath(); ctx.moveTo(b.x,b.y); ctx.lineTo(b.x-b.vx*1.4,b.y-b.vy*1.4); ctx.stroke(); }
+      });
+      // Railgun piercing beams
+      rails.forEach(r => {
+        ctx.save(); ctx.globalAlpha = r.life;
+        ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 6 * r.life;
+        ctx.beginPath(); ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); ctx.stroke();
+        ctx.strokeStyle = '#ecfeff'; ctx.lineWidth = 2 * r.life;
+        ctx.beginPath(); ctx.moveTo(r.x1, r.y1); ctx.lineTo(r.x2, r.y2); ctx.stroke();
+        ctx.restore();
+      });
+      acidOrbs.forEach(o => { ctx.fillStyle='#a3e635'; ctx.beginPath(); ctx.arc(o.x,o.y,5.5,0,Math.PI*2); ctx.fill(); });
+      rings.forEach(rg => { ctx.strokeStyle=rg.color; ctx.globalAlpha=rg.life; ctx.lineWidth=4*rg.life; ctx.beginPath(); ctx.arc(rg.x,rg.y,rg.r,0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1; });
+      particles.forEach(p => { ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); }); ctx.globalAlpha=1;
+
+      // Allied Medic Bot
+      if (state.upgrades.bot > 0 && bot) {
+        ctx.save(); ctx.translate(bot.x, bot.y);
+        ctx.fillStyle = '#0f766e'; ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#5eead4'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = '#dcfce7'; ctx.fillRect(-1.5, -4, 3, 8); ctx.fillRect(-4, -1.5, 8, 3);
+        ctx.restore();
+      }
+
+      drawSoldier(player);
+      WALLS.forEach(w => { ctx.fillStyle=w.kind==='cover'?'#334155':w.kind==='pillar'?'#475569':'#262f2c'; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(w.x,w.y,w.w,4); ctx.strokeStyle='#0f172a'; ctx.lineWidth=2; ctx.strokeRect(w.x,w.y,w.w,w.h); });
+      ctx.restore();
+
+      // Progressive Horror Darkness, Blackout Event & Flicker
+      if (!state.ecoGfx) {
+        const fear = fearLevel();
+        const th = SECTOR_THEMES[Math.min(SECTOR_THEMES.length - 1, state.selectedSector - 1)];
+        ctx.fillStyle = th.tint; ctx.fillRect(0, 0, VW, VH);
+
+        const blackout = blackoutTimer > 0 ? 0.34 : 0;
+        const flickerDip = (fear > 0.2 && Math.sin(time * 9.7) * Math.sin(time * 23.1) > 0.86) ? (0.18 + fear * 0.22) : 0;
+        const innerR = Math.max(36, 125 - fear * 68 - (blackoutTimer > 0 ? 30 : 0));
+        const outerR = Math.max(170, 340 - fear * 115 - (blackoutTimer > 0 ? 60 : 0));
+        const darkAlpha = Math.min(0.96, th.dark + flickerDip + blackout);
+        const vig = ctx.createRadialGradient(VW / 2, VH / 2, innerR, VW / 2, VH / 2, outerR);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, `rgba(2, 2, 4, ${darkAlpha.toFixed(2)})`);
+        ctx.fillStyle = vig; ctx.fillRect(0, 0, VW, VH);
+
+        // Glowing spider eyes piercing THROUGH the darkness!
+        if (state.screen === 'playing' && (fear > 0.2 || blackoutTimer > 0)) {
+          ctx.save(); ctx.translate(-cam.x, -cam.y);
+          spiders.forEach(s => {
+            const sx = s.x + Math.cos(s.angle) * 6, sy = s.y + Math.sin(s.angle) * 6;
+            ctx.fillStyle = s.type === 'kamikaze' ? '#facc15' : '#a3e635';
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath(); ctx.arc(sx - 2, sy, 1.8, 0, Math.PI*2); ctx.arc(sx + 2, sy, 1.8, 0, Math.PI*2); ctx.fill();
+          });
+          ctx.restore();
+        }
+      }
+
+      // Low-HP crimson pulse & hit blood splash
+      const lowRatio = player && player.maxHp > 0 ? Math.max(0, 1 - (player.hp / (player.maxHp * 0.35))) : 0;
+      const edgeRed = Math.max(hitBlood * 0.45, lowRatio * (0.28 + Math.abs(Math.sin(time * 6)) * 0.22));
+      if (edgeRed > 0.02) {
+        const rg = ctx.createRadialGradient(VW/2, VH/2, 95, VW/2, VH/2, 320);
+        rg.addColorStop(0, 'rgba(0,0,0,0)');
+        rg.addColorStop(1, `rgba(220, 38, 38, ${Math.min(0.68, edgeRed).toFixed(2)})`);
+        ctx.fillStyle = rg; ctx.fillRect(0, 0, VW, VH);
+      }
+
+      if (state.screen === 'playing') {
+        rctx.clearRect(0,0,70,70); const sx=70/WORLD_W, sy=70/WORLD_H;
+        rctx.fillStyle='rgba(100,116,139,0.55)'; WALLS.forEach(w => rctx.fillRect(w.x*sx,w.y*sy,Math.max(1,w.w*sx),Math.max(1,w.h*sy)));
+        rctx.fillStyle='#ef4444'; barrels.forEach(b => rctx.fillRect(b.x*sx-1,b.y*sy-1,2,2));
+        rctx.fillStyle='#a3e635'; nests.forEach(n => rctx.fillRect(n.x*sx-2,n.y*sy-2,4,4));
+        rctx.fillStyle='#4ade80'; spiders.forEach(s => rctx.fillRect(s.x*sx-1,s.y*sy-1,2,2));
+        rctx.fillStyle='#38bdf8'; rctx.beginPath(); rctx.arc(player.x*sx,player.y*sy,2.5,0,Math.PI*2); rctx.fill();
+      }
+    }
+
+    function loop() { update(); draw(); requestAnimationFrame(loop); }
+
+    // UI Renderers
+    function renderWeaponBar() {
+      const bar = document.getElementById('weaponBar');
+      bar.innerHTML = WEAPONS.map((w, i) => `<button data-w="${i}" class="flex-1 min-w-[66px] py-2 text-center font-bold border-r last:border-r-0 border-white/10 cursor-pointer ${!w.unlocked?'opacity-35':state.weaponIdx===i?'bg-lime-500/20 text-lime-300 border-t-2 border-t-lime-400':'text-slate-300'}"><div>${w.short}</div><div class="font-mono opacity-80">${w.unlocked?(w.ammo===Infinity?'∞':w.ammo):'🔒'}</div></button>`).join('');
+      bar.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const i=+b.dataset.w; if(WEAPONS[i].unlocked){state.weaponIdx=i; renderWeaponBar();} });
+    }
+    function renderSectorPicker() {
+      const p = document.getElementById('sectorPicker'); p.classList.toggle('hidden', state.mode!=='campaign');
+      p.innerHTML = SECTORS.map(s => { const op=s.id<=state.unlockedSector, sel=s.id===state.selectedSector; return `<button data-sec="${s.id}" ${op?'':'disabled'} class="py-1.5 rounded-lg font-bold border ${!op?'opacity-30 bg-black/40 border-white/10':sel?'bg-amber-400 text-slate-950 border-amber-300 cursor-pointer':'bg-white/10 text-slate-200 border-white/15 cursor-pointer'}">${op?'С'+s.id:'🔒'}</button>`; }).join('');
+      p.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { state.selectedSector=+b.dataset.sec; save(); renderSectorPicker(); updateHUD(); });
+      document.getElementById('playSectorNum').textContent = state.mode==='campaign' ? 'С'+state.selectedSector : '∞';
+    }
+    function renderShop() {
+      document.getElementById('shopMoney').textContent = state.money;
+      const body = document.getElementById('shopBody');
+      if (state.shopTab==='weapons') {
+        body.innerHTML = WEAPONS.map((w,i) => `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2"><div><p class="font-bold text-xs">${w.name}</p><p class="text-[10px] text-lime-400 font-mono">${w.unlocked?(w.ammo===Infinity?'∞':`Ammo ${w.ammo}/${w.maxAmmo}`):`\$${w.price}`}</p></div><div class="flex gap-1">${w.unlocked?(w.maxAmmo!==Infinity?`<button data-ammo="${i}" class="px-2 py-1 rounded bg-white/10 text-[11px] cursor-pointer">+\$${w.ammoPrice}</button><button data-ammoad="${i}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button>`:'<span class="text-[10px] text-emerald-400">OK</span>'):`<button data-buy="${i}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">\$${w.price}</button><button data-buyad="${i}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button>`}</div></div>`).join('');
+        body.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.buy]; if(state.money>=w.price){state.money-=w.price;w.unlocked=true;w.ammo=w.maxAmmo;state.weaponIdx=+el.dataset.buy;save();SFX.reward();renderShop();renderWeaponBar();updateHUD();} });
+        body.querySelectorAll('[data-buyad]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.buyad]; AdManager.showRewarded('unlock_weapon', w.name, ()=>{w.unlocked=true;w.ammo=w.maxAmmo;state.weaponIdx=+el.dataset.buyad;save();renderShop();renderWeaponBar();updateHUD();}); });
+        body.querySelectorAll('[data-ammo]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.ammo]; if(state.money>=w.ammoPrice){state.money-=w.ammoPrice;w.ammo=w.maxAmmo;save();SFX.pickup();renderShop();renderWeaponBar();updateHUD();} });
+        body.querySelectorAll('[data-ammoad]').forEach(el => el.onclick = () => { const w=WEAPONS[+el.dataset.ammoad]; AdManager.showRewarded('free_ammo', w.name, ()=>{w.ammo=w.maxAmmo;save();renderShop();renderWeaponBar();}); });
+      } else if (state.shopTab==='upgrades') {
+        body.innerHTML = UPGRADES.map(u => { const l=state.upgrades[u.key], c=u.base+(l-1)*u.step; return `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div><p class="font-bold text-xs">${u.name} <span class="text-lime-400 font-mono">Lv.${l}/${u.max}</span></p><p class="text-[10px] text-slate-400">${u.desc}</p></div>${l>=u.max?'<span class="text-emerald-400 text-xs font-bold">MAX</span>':`<div class="flex gap-1"><button data-up="${u.key}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">\$${c}</button><button data-upad="${u.key}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div>`}</div>`; }).join('');
+        body.querySelectorAll('[data-up]').forEach(el => el.onclick = () => { const u=UPGRADES.find(x=>x.key===el.dataset.up), c=u.base+(state.upgrades[u.key]-1)*u.step; if(state.money>=c&&state.upgrades[u.key]<u.max){state.money-=c;state.upgrades[u.key]++;save();SFX.reward();renderShop();updateHUD();} });
+        body.querySelectorAll('[data-upad]').forEach(el => el.onclick = () => { const u=UPGRADES.find(x=>x.key===el.dataset.upad); AdManager.showRewarded('upgrade_ad', u.name, ()=>{if(state.upgrades[u.key]<u.max){state.upgrades[u.key]++;save();renderShop();updateHUD();}}); });
+      } else if (state.shopTab==='gear') {
+        const items = [{k:'grenades',n:'Граната 💣',p:45,q:2},{k:'medkits',n:'Аптечка ✚',p:55,q:1},{k:'turrets',n:'Авто-турель 🔫',p:95,q:1}];
+        body.innerHTML = items.map(i => `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div><p class="font-bold text-xs">${i.n} <span class="text-cyan-400 font-mono">x${state.gear[i.k]}</span></p></div><div class="flex gap-1"><button data-g="${i.k}" data-p="${i.p}" data-q="${i.q}" class="px-2.5 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">+${i.q} (\$${i.p})</button><button data-gad="${i.k}" data-q="${i.q}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div></div>`).join('');
+        body.querySelectorAll('[data-g]').forEach(el => el.onclick = () => { const p=+el.dataset.p; if(state.money>=p){state.money-=p;state.gear[el.dataset.g]+=+el.dataset.q;save();SFX.pickup();renderShop();updateHUD();} });
+        body.querySelectorAll('[data-gad]').forEach(el => el.onclick = () => { AdManager.showRewarded('free_gear', 'Gear', ()=>{state.gear[el.dataset.gad]+=+el.dataset.q;save();renderShop();updateHUD();}); });
+      } else {
+        body.innerHTML = SKINS.map(s => `<div class="p-2 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between"><div class="flex items-center gap-2"><span class="w-6 h-6 rounded-full border border-white/30" style="background:${s.vest}"></span><b class="text-xs">${s.name}</b></div>${s.unlocked?`<button data-sk="${s.id}" class="px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer ${state.skinId===s.id?'bg-emerald-500 text-slate-950':'bg-white/15'}">${state.skinId===s.id?'Надет':'Выбрать'}</button>`:`<div class="flex gap-1"><button data-skb="${s.id}" class="px-2 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">\$${s.price}</button><button data-ska="${s.id}" class="px-2 py-1 rounded bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer">▶</button></div>`}</div>`).join('');
+        body.querySelectorAll('[data-sk]').forEach(el => el.onclick = () => { state.skinId=el.dataset.sk; save(); renderShop(); });
+        body.querySelectorAll('[data-skb]').forEach(el => el.onclick = () => { const s=SKINS.find(x=>x.id===el.dataset.skb); if(state.money>=s.price){state.money-=s.price;s.unlocked=true;state.skinId=s.id;save();SFX.reward();renderShop();} });
+        body.querySelectorAll('[data-ska]').forEach(el => el.onclick = () => { const s=SKINS.find(x=>x.id===el.dataset.ska); AdManager.showRewarded('skin_ad', s.name, ()=>{s.unlocked=true;state.skinId=s.id;save();renderShop();}); });
+      }
+    }
+
+    function openSupplyCrate() {
+      AdManager.showRewarded('supply_crate', '📦 Сундук снабжения', () => {
+        const roll = Math.random();
+        let msg = '';
+        if (roll < 0.35) { state.money += 180; msg = '+\$180!'; }
+        else if (roll < 0.65) { state.gear.grenades += 3; msg = '+3 гранаты 💣!'; }
+        else if (roll < 0.85) { state.gear.turrets += 2; msg = '+2 авто-турели 🔫!'; }
+        else { WEAPONS[5].unlocked = true; WEAPONS[5].ammo = 80; msg = 'Плазмомёт 6.ПЛАЗ!'; }
+        save(); showBanner(`📦 ${msg}`); updateHUD(); renderShop(); renderWeaponBar();
+      });
+    }
+
+    function renderDaily() {
+      const today = new Date().toISOString().slice(0,10), claimedToday = state.lastDailyDate === today;
+      document.getElementById('dailyGrid').innerHTML = DAILY_REWARDS.map((d, i) => {
+        const done = i < state.dailyDay, cur = i === state.dailyDay && !claimedToday;
+        return `<div class="p-2 rounded-lg border text-center ${done?'bg-emerald-500/20 border-emerald-400/40 text-emerald-300':cur?'bg-amber-400/20 border-amber-400 text-amber-200':'bg-white/5 border-white/10 text-slate-400'}"><b>Д${d.day}</b><div>${d.label}</div></div>`;
+      }).join('');
+      document.getElementById('claimDailyBtn').disabled = claimedToday;
+      document.getElementById('claimDailyX2Btn').disabled = claimedToday;
+    }
+    function grantDaily(mult) {
+      const today = new Date().toISOString().slice(0,10); if (state.lastDailyDate === today) return;
+      const d = DAILY_REWARDS[state.dailyDay % 7];
+      if (d.money) state.money += d.money * mult;
+      if (d.grenades) state.gear.grenades += d.grenades * mult;
+      if (d.medkits) state.gear.medkits += d.medkits * mult;
+      if (d.turrets) state.gear.turrets += d.turrets * mult;
+      state.dailyDay = (state.dailyDay + 1) % 7; state.lastDailyDate = today; save();
+      SFX.reward(); renderDaily(); updateHUD();
+    }
+
+    function renderMedals() {
+      document.getElementById('medalsList').innerHTML = MEDALS.map(m => {
+        const cur = Math.min(m.target, state.stats[m.stat] || 0), done = cur >= m.target, cl = state.claimedMedals.includes(m.id);
+        return `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1"><div class="flex justify-between text-xs"><b>${m.name}</b><span class="text-amber-400 font-mono">+\$${m.reward}</span></div><p class="text-[10px] text-slate-400">${m.desc} (${cur}/${m.target})</p>${cl?'<span class="text-[10px] text-emerald-400 font-bold">Получено ✓</span>':done?`<button data-med="${m.id}" class="px-3 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">Забрать \$${m.reward}</button>`:''}</div>`;
+      }).join('');
+      document.querySelectorAll('[data-med]').forEach(b => b.onclick = () => {
+        const m = MEDALS.find(x => x.id === b.dataset.med);
+        if (!state.claimedMedals.includes(m.id)) { state.claimedMedals.push(m.id); state.money += m.reward; save(); SFX.reward(); renderMedals(); updateHUD(); }
+      });
+    }
+
+    function updateHUD() {
+      const hp = player ? Math.max(0, Math.round(player.hp)) : maxHpCalc(), mhp = player ? player.maxHp : maxHpCalc();
+      document.getElementById('hpFill').style.width = `${Math.min(100,(hp/mhp)*100)}%`;
+      document.getElementById('hpText').textContent = hp;
+      document.getElementById('hudStage').textContent = state.mode==='campaign' ? `С${state.selectedSector}` : `В${state.wave}`;
+      document.getElementById('hudLeft').textContent = boss ? 'БОСС' : (state.mode==='campaign' ? Math.max(0, stageTarget-stageKills) : state.kills);
+      document.getElementById('hudMoney').textContent = state.money + (state.screen==='playing'?state.runMoney:0);
+      document.getElementById('menuMoney').textContent = state.money;
+      document.getElementById('shopMoney').textContent = state.money;
+      document.getElementById('menuRank').textContent = state.rank;
+      document.getElementById('menuXpTxt').textContent = `${state.xp}/${state.rank*100} XP`;
+      document.getElementById('cntGrenade').textContent = state.gear.grenades;
+      document.getElementById('cntMedkit').textContent = state.gear.medkits;
+      document.getElementById('cntTurret').textContent = state.gear.turrets;
+      if (!HAS_ANDROID) {
+        document.getElementById('kpiRevenue').textContent = `\$${(AdManager.adRev+AdManager.iapRev).toFixed(3)}`;
+        document.getElementById('kpiRewarded').textContent = AdManager.rewCount;
+        document.getElementById('kpiInterstitial').textContent = AdManager.intCount;
+        document.getElementById('kpiBest').textContent = `${state.rank} / ${state.bestKills}`;
+      }
+    }
+
+    // Lucky Wheel & Leaderboard Renderers
+    let wheelAngle = 0, wheelBusy = false;
+    function spinWheel(isFree) {
+      if (wheelBusy) return;
+      const today = new Date().toISOString().slice(0, 10);
+      if (isFree && state.wheelDate === today) { document.getElementById('wheelResult').textContent = 'Сегодня бесплатное уже использовано!'; return; }
+      wheelBusy = true;
+      if (isFree) state.wheelDate = today;
+      const idx = Math.floor(Math.random() * WHEEL_PRIZES.length);
+      wheelAngle += 1440 + idx * 45 + 22;
+      document.getElementById('wheelDisc').style.transform = `rotate(${wheelAngle}deg)`;
+      setTimeout(() => {
+        WHEEL_PRIZES[idx].apply();
+        save(); SFX.reward();
+        document.getElementById('wheelResult').textContent = `Выигрыш: ${WHEEL_PRIZES[idx].label}`;
+        renderWeaponBar(); updateHUD(); wheelBusy = false;
+      }, 1850);
+    }
+    function renderLeaders() {
+      const box = document.getElementById('leadersList');
+      if (!state.leaders || !state.leaders.length) {
+        box.innerHTML = '<p class="text-slate-400 text-center py-6">Пока нет записей. Сыграй первый бой!</p>';
+        return;
+      }
+      box.innerHTML = state.leaders.map((l, i) => `
+        <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
+          <div><b class="text-amber-300">#${i+1}</b> · <b>${l.kills} ☠</b> <span class="text-slate-400">(${l.mode} С${l.sector}, Р${l.rank})</span></div>
+          <span class="text-[10px] text-slate-400 font-mono">${l.date}</span>
+        </div>
+      `).join('');
+    }
+
+    // Bindings
+    document.getElementById('langBtn').onclick = () => { langIdx = (langIdx+1)%LANGS.length; applyLang(); };
+    document.getElementById('gfxBtn').onclick = (e) => { state.ecoGfx = !state.ecoGfx; e.target.textContent = state.ecoGfx ? 'ECO' : 'HIGH'; };
+    document.getElementById('modeCampaignBtn').onclick = () => { state.mode='campaign'; renderSectorPicker(); };
+    document.getElementById('modeSurvivalBtn').onclick = () => { state.mode='survival'; renderSectorPicker(); };
+    document.getElementById('nightmareBtn').onclick = (e) => {
+      state.nightmare = !state.nightmare;
+      e.target.className = state.nightmare
+        ? 'py-1.5 rounded-xl bg-rose-600 text-white font-extrabold border border-rose-300 cursor-pointer shadow-[0_0_12px_rgba(225,29,72,0.6)]'
+        : 'py-1.5 rounded-xl bg-rose-950/80 text-rose-300 font-bold border border-rose-500/40 cursor-pointer';
+      showBanner(state.nightmare ? '☠ КОШМАР: x2 НАГРАДА!' : 'Обычная сложность');
+    };
+    document.getElementById('playBtn').onclick = startGame;
+    document.getElementById('shopPlayBtn').onclick = startGame;
+    document.getElementById('openShopBtn').onclick = () => { renderShop(); document.getElementById('shopOverlay').classList.remove('hidden'); };
+    document.getElementById('goShopBtn').onclick = () => { renderShop(); document.getElementById('shopOverlay').classList.remove('hidden'); };
+    document.getElementById('vicShopBtn').onclick = () => { renderShop(); document.getElementById('shopOverlay').classList.remove('hidden'); };
+    document.getElementById('closeShopBtn').onclick = () => document.getElementById('shopOverlay').classList.add('hidden');
+    document.querySelectorAll('[data-stab]').forEach(btn => btn.onclick = () => {
+      state.shopTab = btn.dataset.stab;
+      document.querySelectorAll('[data-stab]').forEach(x => x.className = x===btn ? 'py-1.5 rounded-lg bg-lime-500 text-slate-950 font-bold cursor-pointer' : 'py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer');
+      renderShop();
+    });
+    document.getElementById('openCrateBtn').onclick = openSupplyCrate;
+    document.getElementById('shopCrateBtn').onclick = openSupplyCrate;
+    document.getElementById('openDailyBtn').onclick = () => { renderDaily(); document.getElementById('dailyOverlay').classList.remove('hidden'); };
+    document.getElementById('closeDailyBtn').onclick = () => document.getElementById('dailyOverlay').classList.add('hidden');
+    document.getElementById('claimDailyBtn').onclick = () => grantDaily(1);
+    document.getElementById('claimDailyX2Btn').onclick = () => AdManager.showRewarded('daily_x2', 'x2 Daily Bonus', () => grantDaily(2));
+    document.getElementById('openWheelBtn').onclick = () => { document.getElementById('wheelResult').textContent=''; document.getElementById('wheelOverlay').classList.remove('hidden'); };
+    document.getElementById('closeWheelBtn').onclick = () => document.getElementById('wheelOverlay').classList.add('hidden');
+    document.getElementById('spinFreeBtn').onclick = () => spinWheel(true);
+    document.getElementById('spinAdBtn').onclick = () => AdManager.showRewarded('wheel_spin', 'Колесо фортуны', () => spinWheel(false));
+    document.getElementById('openLeadersBtn').onclick = () => { renderLeaders(); document.getElementById('leadersOverlay').classList.remove('hidden'); };
+    document.getElementById('closeLeadersBtn').onclick = () => document.getElementById('leadersOverlay').classList.add('hidden');
+    document.getElementById('openMedalsBtn').onclick = () => { renderMedals(); document.getElementById('medalsOverlay').classList.remove('hidden'); };
+    document.getElementById('closeMedalsBtn').onclick = () => document.getElementById('medalsOverlay').classList.add('hidden');
+    document.getElementById('btnDash').onclick = useDash;
+    document.getElementById('btnGrenade').onclick = useGrenade;
+    document.getElementById('btnMedkit').onclick = useMedkit;
+    document.getElementById('btnTurret').onclick = useTurret;
+    document.getElementById('restartBtn').onclick = () => AdManager.maybeShowInt(() => startGame());
+    document.getElementById('menuBtn').onclick = () => AdManager.maybeShowInt(() => { state.screen='menu'; document.getElementById('gameOverOverlay').classList.add('hidden'); document.getElementById('menuOverlay').classList.remove('hidden'); updateHUD(); });
+    document.getElementById('vicNextBtn').onclick = () => AdManager.maybeShowInt(() => { if(state.selectedSector<SECTORS.length)state.selectedSector++; save(); renderSectorPicker(); startGame(); });
+    document.getElementById('vicDoubleBtn').onclick = () => AdManager.showRewarded('vic_x2', 'x2 награда', () => { state.money+=state.lastVicReward; save(); document.getElementById('vicReward').textContent=state.lastVicReward*2; document.getElementById('vicDoubleBtn').classList.add('hidden'); updateHUD(); });
+    document.getElementById('reviveBtn').onclick = () => AdManager.showRewarded('revive', 'Второе дыхание', () => { state.revived=true; state.money-=state.runMoney; save(); state.screen='playing'; state.paused=false; AdManager.inGameplay=true; AdManager.setBanner(false); document.getElementById('gameOverOverlay').classList.add('hidden'); ['pauseBtn','radarWrap','gadgetBar'].forEach(i=>document.getElementById(i).classList.remove('hidden')); initRun(true); });
+    document.getElementById('doubleMoneyBtn').onclick = () => AdManager.showRewarded('money_x2', 'x2 трофеи', () => { state.doubled=true; state.money+=state.runMoney; save(); document.getElementById('doubleMoneyBtn').classList.add('hidden'); document.getElementById('goMoney').textContent=state.runMoney*2; updateHUD(); });
+    document.getElementById('freeMinigunBtn').onclick = () => AdManager.showRewarded('starter_minigun', 'Миниган', () => { state.pendingMinigun=true; });
+    document.getElementById('freeCashBtn').onclick = () => AdManager.showRewarded('free_cash', '+\$120', () => { state.money+=120; save(); updateHUD(); });
+    document.getElementById('pauseBtn').onclick = () => { if(state.screen==='playing'){state.paused=!state.paused; document.getElementById('pauseOverlay').classList.toggle('hidden', !state.paused);} };
+    document.getElementById('resumeBtn').onclick = () => { state.paused=false; document.getElementById('pauseOverlay').classList.add('hidden'); };
+    document.getElementById('pauseHealAdBtn').onclick = () => AdManager.showRewarded('pause_heal', '100% HP + 💣', () => { player.hp=player.maxHp; state.gear.grenades++; save(); updateHUD(); });
+    document.getElementById('pauseExitBtn').onclick = () => { state.paused=false; state.screen='menu'; AdManager.inGameplay=false; AdManager.setBanner(true); ['pauseOverlay','pauseBtn','bossHud','radarWrap','gadgetBar'].forEach(i=>document.getElementById(i).classList.add('hidden')); document.getElementById('menuOverlay').classList.remove('hidden'); updateHUD(); };
+    document.getElementById('appOpenTestBtn').onclick = () => AdManager.showAppOpen();
+    document.getElementById('trackBtn').onclick = (e) => { e.target.textContent = `🎵 ${BGM.cycleTrack()}`; };
+    document.getElementById('soundToggle').onclick = (e) => { SFX.enabled = !SFX.enabled; BGM.setEnabled(SFX.enabled); e.target.textContent = SFX.enabled ? '🔊' : '🔇'; };
+    document.getElementById('removeAdsBtn').onclick = () => { if(HAS_ANDROID){window.AndroidAds.buyRemoveAds?.();return;} AdManager.isAdsRemoved=true; AdManager.iapRev+=2.99; AdManager.setBanner(false); updateHUD(); };
+    document.getElementById('starterPackBtn').onclick = () => { AdManager.isAdsRemoved=true; AdManager.iapRev+=1.99; state.money+=500; WEAPONS[1].unlocked=true; WEAPONS[1].ammo=72; state.gear.grenades+=5; save(); AdManager.setBanner(false); SFX.reward(); renderWeaponBar(); updateHUD(); };
+    document.getElementById('marketSelect').onchange = (e) => { AdManager.market=e.target.value; updateHUD(); };
+    document.getElementById('cfgCap').oninput = (e) => { AdManager.capSec=+e.target.value; document.getElementById('cfgCapVal').textContent=`${AdManager.capSec}с`; };
+    document.getElementById('cfgGrace').oninput = (e) => { AdManager.graceRuns=+e.target.value; document.getElementById('cfgGraceVal').textContent=AdManager.graceRuns; };
+
+    const unlockAudio = () => { if (SFX.enabled) BGM.start(); };
+    window.addEventListener('pointerdown', unlockAudio, { once: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+
+    window.addEventListener('keydown', e => {
+      keys[e.code]=true;
+      if(['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7'].includes(e.code)){const i=+e.code.slice(-1)-1; if(WEAPONS[i]?.unlocked){state.weaponIdx=i;renderWeaponBar();}}
+      if(e.code==='Space'){e.preventDefault(); useDash();}
+      if(e.code==='KeyG')useGrenade(); if(e.code==='KeyH')useMedkit(); if(e.code==='KeyT')useTurret();
+    });
+    window.addEventListener('keyup', e => { keys[e.code]=false; });
+    const toLocal = e => { const r=canvas.getBoundingClientRect(); return { x:((e.clientX-r.left)/r.width)*VW, y:((e.clientY-r.top)/r.height)*VH }; };
+    canvas.addEventListener('pointerdown', e => { const p=toLocal(e); pointer.active=true; pointer.sx=p.x; pointer.sy=p.y; });
+    canvas.addEventListener('pointermove', e => { if(!pointer.active)return; const p=toLocal(e); pointer.sx=p.x; pointer.sy=p.y; });
+    window.addEventListener('pointerup', () => pointer.active=false);
+    window.addEventListener('pointercancel', () => pointer.active=false);
+
+    buildFloor(); spawnWorldProps();
+    player = { x:WORLD_W/2, y:WORLD_H/2, r:12, angle:-Math.PI/2, walkPhase:0, moving:false, hp:maxHpCalc(), maxHp:maxHpCalc(), fireCd:0, invuln:0 };
+    bot = { x:player.x-36, y:player.y-20, angle:0, fireCd:0, healCd:180 };
+    cam = { x:player.x-VW/2, y:player.y-VH/2 };
+    bullets=[]; acidOrbs=[]; spiders=[]; pickups=[]; shells=[]; particles=[]; rings=[]; rails=[]; turrets=[]; boss=null;
+    shake=0; muzzleFlash=0; recoil=0; flashLight=null; hitBlood=0; dashCd=0; blackoutTimer=0; swarmTimer=0; eventCd=780; hbTimer=0; screechCd=420; time=0;
+    applyLang(); renderSectorPicker(); renderWeaponBar(); updateHUD();
+    AdManager.log('ready', 'SECTOR 7 Ultimate v5 loaded', 'good');
+    loop();
+  </script>
+</body>
+</html>

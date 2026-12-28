@@ -1,0 +1,5 @@
+# Замени ca-app-pub-XXXXXXXXXXXXXXXX на свой Publisher ID из AdMob
+# Размести этот файл в корне своего сайта разработчика: https://твой-сайт.kz/app-ads.txt
+google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
+# Если подключишь Yandex Mobile Ads, добавь строку из личного кабинета РСЯ:
+# yandex.com, <YOUR_PUBLISHER_ID>, DIRECT

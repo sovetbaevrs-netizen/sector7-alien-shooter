@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ORBIT STRIKE 3D — Android Shooter</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body { margin: 0; padding: 0; background: #03060f; color: #f8fafc; overflow-x: hidden; }
+    canvas { touch-action: none; display: block; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @keyframes popIn {
+      0% { transform: scale(0.92); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in { animation: popIn 0.2s ease-out forwards; }
+    @keyframes pulseSoft {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+    .pulse-soft { animation: pulseSoft 1.8s ease-in-out infinite; }
+    .glass { background: rgba(9, 15, 32, 0.72); backdrop-filter: blur(8px); }
+    body.is-android .demo-sidebar { display: none !important; }
+    body.is-android .game-shell { max-width: 100vw !important; border-radius: 0 !important; border: none !important; }
+    body.is-android .main-wrap { padding: 0 !important; max-width: 100% !important; }
+    body.is-android .android-header { display: none !important; }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="main-wrap max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
+    <!-- Desktop / Preview Header -->
+    <header class="android-header flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-indigo-300 to-rose-400">ORBIT STRIKE 3D</span>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">Android Edition</span>
+        </h1>
+        <p class="text-xs text-slate-400 mt-0.5">
+          3D-варп звёзд, перспективная сетка глубины, 3D-наклон корабля, вращающиеся 3D-кристаллы, ударные волны и мост <code class="text-cyan-300">window.AndroidAds</code>
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <button id="appOpenTestBtn" class="px-2.5 py-1.5 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 cursor-pointer">
+          Тест App Open
+        </button>
+        <button id="soundToggle" class="px-3 py-1.5 rounded-lg bg-white/5 border border-white/15 hover:bg-white/10 cursor-pointer">
+          Звук: ВКЛ
+        </button>
+        <button id="removeAdsBtn" class="px-3 py-1.5 rounded-lg bg-amber-400 text-slate-950 font-bold hover:bg-amber-300 cursor-pointer">
+          Remove Ads · \$2.99
+        </button>
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Game Phone Shell -->
+      <div class="lg:col-span-5 flex flex-col items-center">
+        <div class="game-shell w-full max-w-[380px] rounded-[28px] border border-cyan-500/30 bg-[#050a18] shadow-[0_0_50px_rgba(6,182,212,0.18)] overflow-hidden flex flex-col">
+          <!-- HUD -->
+          <div class="px-3.5 py-2.5 flex items-center justify-between border-b border-white/10 text-xs bg-[#070e21]">
+            <div class="flex items-center gap-2.5">
+              <span class="font-bold text-cyan-300 tabular-nums">Волна <span id="hudWave">1</span></span>
+              <span class="text-slate-400 tabular-nums">Очки: <b id="hudScore" class="text-white">0</b></span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span id="hudHp" class="text-rose-400 tracking-tighter font-bold">♥♥♥</span>
+              <span class="font-bold tabular-nums flex items-center gap-1">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 border border-amber-600"></span>
+                <span id="hudCoins">0</span>
+              </span>
+              <button id="pauseBtn" class="hidden px-2 py-0.5 rounded bg-white/10 border border-white/15 text-[11px] font-bold cursor-pointer">⏸</button>
+            </div>
+          </div>
+
+          <!-- 3D Canvas Area -->
+          <div class="relative w-full aspect-[9/14] bg-[#03060f] overflow-hidden">
+            <canvas id="gameCanvas" class="w-full h-full"></canvas>
+
+            <!-- Active Buffs & Combo -->
+            <div id="buffBar" class="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 pointer-events-none"></div>
+            <div id="comboBadge" class="hidden absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-extrabold shadow-[0_0_14px_rgba(251,191,36,0.7)] pointer-events-none tabular-nums">x2</div>
+
+            <!-- Wave Banner -->
+            <div id="waveBanner" class="hidden absolute inset-x-0 top-1/3 flex justify-center pointer-events-none z-10 pop-in">
+              <div id="waveBannerText" class="px-5 py-2 rounded-2xl bg-black/75 border border-cyan-400/50 text-cyan-200 font-extrabold tracking-widest text-sm shadow-[0_0_24px_rgba(34,211,238,0.45)]">
+                ВОЛНА 1
+              </div>
+            </div>
+
+            <!-- Boss HP Bar -->
+            <div id="bossHud" class="hidden absolute top-2.5 inset-x-4 pointer-events-none">
+              <div class="flex justify-between text-[11px] font-bold text-rose-300 mb-0.5">
+                <span id="bossName">ДРЕДНОУТ MK-1</span>
+                <span id="bossHpText">100%</span>
+              </div>
+              <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden border border-rose-500/40">
+                <div id="bossHpFill" class="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-75" style="width:100%"></div>
+              </div>
+            </div>
+
+            <!-- Menu Overlay -->
+            <div id="menuOverlay" class="absolute inset-0 flex flex-col items-center justify-between p-5 text-center bg-gradient-to-b from-[#03060f]/60 via-[#03060f]/40 to-[#03060f]/85">
+              <div class="mt-4 space-y-2">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-white/10 border border-white/15">
+                  <span>Вылет #<span id="menuRunNum">1</span></span>
+                  <span>•</span>
+                  <span id="menuGraceBadge" class="text-emerald-400 font-semibold">Grace Period</span>
+                </div>
+                <h2 class="text-3xl font-extrabold tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-200 to-rose-400 drop-shadow-[0_0_18px_rgba(34,211,238,0.45)]">
+                  ORBIT STRIKE 3D
+                </h2>
+                <p class="text-xs text-slate-300 max-w-[240px] mx-auto">
+                  Води пальцем по экрану или нажимай стрелки. Корабль кренится в 3D, дрон помогает целиться.
+                </p>
+              </div>
+
+              <div class="w-full space-y-2.5">
+                <button id="playBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 text-white font-bold text-sm shadow-[0_0_25px_rgba(6,182,212,0.5)] hover:brightness-110 active:scale-[0.98] transition cursor-pointer pulse-soft">
+                  В БОЙ
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="starterWeaponBtn" class="py-2 px-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold hover:bg-white/15 transition flex items-center justify-center gap-1 cursor-pointer">
+                    <span class="text-cyan-400">▶</span>
+                    <span id="starterWeaponLabel">Тройной залп</span>
+                  </button>
+                  <button id="starterBombBtn" class="py-2 px-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold hover:bg-white/15 transition flex items-center justify-center gap-1 cursor-pointer">
+                    <span class="text-amber-400">▶</span>
+                    <span id="starterBombLabel">+1 EMP Бомба</span>
+                  </button>
+                </div>
+                <button id="openHangarBtn" class="w-full py-2 rounded-xl bg-transparent border border-white/20 text-xs font-medium text-slate-200 hover:bg-white/5 transition cursor-pointer">
+                  Ангар, апгрейды и задания (<span id="shipNameHud">Перехватчик</span>)
+                </button>
+              </div>
+            </div>
+
+            <!-- Pause Overlay -->
+            <div id="pauseOverlay" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center p-5 glass pop-in">
+              <div class="w-full max-w-[260px] bg-[#0c142a] border border-cyan-500/30 rounded-2xl p-4 text-center space-y-2.5 shadow-2xl">
+                <h3 class="text-lg font-extrabold tracking-tight">ПАУЗА</h3>
+                <button id="resumeBtn" class="w-full py-2.5 rounded-xl bg-cyan-500 text-slate-950 text-xs font-bold cursor-pointer">Продолжить бой</button>
+                <button id="pauseBombAdBtn" class="w-full py-2 rounded-xl bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer">▶ +1 EMP Бомба (Реклама)</button>
+                <button id="pauseExitBtn" class="w-full py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">Выйти в ангар</button>
+              </div>
+            </div>
+
+            <!-- Hangar Overlay -->
+            <div id="hangarOverlay" class="hidden absolute inset-0 flex flex-col p-4 glass z-20">
+              <div class="flex items-center justify-between pb-2.5 border-b border-white/15">
+                <h3 class="font-bold text-sm">Ангар и прогресс</h3>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-amber-400 tabular-nums" id="hangarCoins">0 🪙</span>
+                  <button id="closeHangarBtn" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 border border-white/15 cursor-pointer">Назад</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 mt-2.5 text-xs">
+                <button id="tabShips" class="py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-bold cursor-pointer">Корабли</button>
+                <button id="tabUpgrades" class="py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer">Апгрейды</button>
+                <button id="tabMissions" class="py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer">Задания</button>
+              </div>
+              <div id="shipList" class="mt-3 space-y-2.5 overflow-y-auto flex-1"></div>
+              <div id="upgradeList" class="hidden mt-3 space-y-2 overflow-y-auto flex-1"></div>
+              <div id="missionList" class="hidden mt-3 space-y-2 overflow-y-auto flex-1"></div>
+            </div>
+
+            <!-- Game Over Overlay -->
+            <div id="gameOverOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center glass pop-in">
+              <div class="w-full bg-[#0b1328] border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3">
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-rose-400 font-semibold">Корабль уничтожен</p>
+                  <p class="text-3xl font-extrabold tabular-nums mt-0.5" id="goScore">0</p>
+                  <p class="text-xs text-slate-300 mt-1">
+                    Волна <b id="goWave">1</b> · Рекорд <b id="goBest">0</b> · Монеты: <b class="text-amber-400 tabular-nums" id="goCoins">0</b>
+                  </p>
+                </div>
+                <div class="space-y-2">
+                  <button id="reviveBtn" class="w-full py-2.5 rounded-xl bg-emerald-500 text-white font-bold text-xs shadow hover:bg-emerald-400 cursor-pointer">
+                    ▶ Второе дыхание + Щит + Очистка
+                  </button>
+                  <button id="doubleCoinsBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-bold text-xs shadow hover:bg-amber-300 cursor-pointer">
+                    ▶ Забрать x2 монет (<span id="goCoinsX2">0</span>)
+                  </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                  <button id="menuBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">В ангар</button>
+                  <button id="restartBtn" class="py-2 rounded-xl bg-cyan-500 text-slate-950 text-xs font-bold cursor-pointer">Ещё раз</button>
+                </div>
+                <p id="interstitialHint" class="text-[11px] text-slate-400"></p>
+              </div>
+            </div>
+
+            <!-- Simulated Ad Modal (used in browser preview only; Android uses native SDK!) -->
+            <div id="adModal" class="hidden absolute inset-0 z-50 bg-black/95 text-white flex flex-col justify-between p-4 pop-in">
+              <div class="flex items-center justify-between text-xs">
+                <span id="adBadge" class="px-2 py-0.5 rounded bg-white/15 font-semibold">AD</span>
+                <span id="adTimerText" class="font-mono tabular-nums text-white/80">3с</span>
+              </div>
+              <div class="text-center space-y-3 my-auto">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-cyan-500 to-rose-500 flex items-center justify-center text-2xl shadow-lg">★</div>
+                <div>
+                  <p class="text-xs uppercase tracking-widest text-cyan-300 font-semibold" id="adNetworkName">AdMob • Mediation</p>
+                  <h3 class="text-lg font-bold mt-1" id="adTitle">Тестовая реклама</h3>
+                  <p class="text-xs text-white/70 mt-1" id="adSubtitle">Награда выдаётся строго в OnUserEarnedReward()</p>
+                </div>
+                <div class="w-full h-1.5 bg-white/15 rounded-full overflow-hidden max-w-[220px] mx-auto">
+                  <div id="adProgressBar" class="h-full bg-emerald-400 transition-all duration-100" style="width:0%"></div>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span id="adEcpmTag" class="text-xs font-mono text-white/60">eCPM: \$0.00</span>
+                <div class="flex gap-2">
+                  <button id="adCancelBtn" class="hidden px-3 py-1.5 rounded-lg bg-white/15 text-xs font-medium cursor-pointer">Закрыть без награды</button>
+                  <button id="adCloseBtn" class="hidden px-4 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-bold cursor-pointer">Забрать награду</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Adaptive Banner Safe Area (Hidden inside native Android where AdView is mounted natively) -->
+          <div id="bannerSlot" class="h-[48px] border-t border-white/10 bg-[#070e21] flex items-center justify-between px-3 text-xs transition-all">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-amber-400/20 text-amber-400 border border-amber-400/30 shrink-0">AD</span>
+              <div class="truncate">
+                <p class="font-semibold truncate" id="bannerText">Adaptive Banner (только в меню)</p>
+                <p class="text-[11px] text-slate-400 truncate" id="bannerSub">Safe Area • скрывается во время боя</p>
+              </div>
+            </div>
+            <span class="text-xs font-mono text-slate-400 shrink-0" id="bannerState">ON</span>
+          </div>
+
+          <!-- Bottom Mobile Touch Bar -->
+          <div class="grid grid-cols-3 border-t border-white/10 bg-[#050a18] text-xs">
+            <button id="touchLeft" class="py-2.5 font-semibold text-slate-300 active:bg-white/10 border-r border-white/10 cursor-pointer">◀</button>
+            <button id="bombBtn" class="py-2.5 font-bold text-amber-400 active:bg-white/10 border-r border-white/10 cursor-pointer tabular-nums">EMP (<span id="bombCount">1</span>)</button>
+            <button id="touchRight" class="py-2.5 font-semibold text-slate-300 active:bg-white/10 cursor-pointer">▶</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Live 3D & Monetization Inspector (hidden in Android APK WebView) -->
+      <div class="demo-sidebar lg:col-span-7 space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="p-3 rounded-xl bg-[#0a1226] border border-white/10">
+            <p class="text-xs text-slate-400">Доход сессии</p>
+            <p class="text-xl font-extrabold tabular-nums mt-0.5 text-emerald-400" id="kpiRevenue">\$0.000</p>
+            <p class="text-[11px] text-slate-400" id="kpiIapNote">Только реклама</p>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0a1226] border border-white/10">
+            <p class="text-xs text-slate-400">Rewarded</p>
+            <p class="text-xl font-extrabold tabular-nums mt-0.5" id="kpiRewarded">0</p>
+            <p class="text-[11px] text-slate-400" id="kpiRewardedEcpm">eCPM —</p>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0a1226] border border-white/10">
+            <p class="text-xs text-slate-400">Interstitial</p>
+            <p class="text-xl font-extrabold tabular-nums mt-0.5" id="kpiInterstitial">0</p>
+            <p class="text-[11px] text-slate-400" id="kpiIntSkipped">проп: 0</p>
+          </div>
+          <div class="p-3 rounded-xl bg-[#0a1226] border border-white/10">
+            <p class="text-xs text-slate-400">3D Эффекты</p>
+            <p class="text-sm font-bold mt-1 text-cyan-300" id="fxModeText">ULTRA 3D</p>
+            <button id="toggleFxBtn" class="text-[11px] underline text-slate-400 hover:text-white cursor-pointer">переключить</button>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-[#0a1226] border border-white/10 space-y-3 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-sm">Статус монетизации и Android Bridge</h2>
+            <span id="bridgeBadge" class="px-2.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-semibold">Web Preview (Mock SDK)</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <label class="space-y-1">
+              <span class="text-slate-400 block">Рынок (eCPM)</span>
+              <select id="marketSelect" class="w-full px-2.5 py-1.5 rounded-lg bg-[#050a18] border border-white/15 text-white outline-none">
+                <option value="cis">СНГ / Казахстан (Yandex + AdMob)</option>
+                <option value="tier1">Tier-1 (US/UK • MAX Bidding)</option>
+                <option value="mix">Микс (Глобал)</option>
+              </select>
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 flex justify-between"><span>Frequency Cap</span><b id="cfgCapVal">45с</b></span>
+              <input id="cfgCap" type="range" min="15" max="120" step="15" value="45" class="w-full accent-cyan-400" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-slate-400 flex justify-between"><span>Grace Runs</span><b id="cfgGraceVal">2</b></span>
+              <input id="cfgGrace" type="range" min="0" max="5" step="1" value="2" class="w-full accent-cyan-400" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t border-white/10">
+            <div class="p-2 rounded bg-[#050a18] border border-white/10">Grace: <b id="stateGrace" class="font-mono">0/2</b></div>
+            <div class="p-2 rounded bg-[#050a18] border border-white/10">Cap: <b id="stateCap" class="font-mono">Готов</b></div>
+            <div class="p-2 rounded bg-[#050a18] border border-white/10">Resets: <b id="stateRewardReset" class="font-mono">0</b></div>
+          </div>
+        </div>
+
+        <div class="p-4 rounded-xl bg-[#0a1226] border border-white/10 space-y-2">
+          <h2 class="font-bold text-sm">События аналитики (ILRD)</h2>
+          <div id="eventLog" class="h-44 overflow-y-auto space-y-1.5 font-mono text-xs bg-[#050a18] p-2.5 rounded-lg border border-white/10"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Detect if running inside native Android WebView with JavascriptInterface
+    const HAS_ANDROID_BRIDGE = typeof window.AndroidAds !== 'undefined';
+    if (HAS_ANDROID_BRIDGE) {
+      document.body.classList.add('is-android');
+      const slot = document.getElementById('bannerSlot');
+      if (slot) slot.style.display = 'none';
+    }
+
+    // Callbacks invoked by native Android OrbitAdManager
+    let pendingRewardCb = null;
+    let pendingIntCb = null;
+    window.__onAdRewardEarned = () => {
+      if (pendingRewardCb) {
+        SFX.reward();
+        const cb = pendingRewardCb; pendingRewardCb = null; cb();
+      }
+    };
+    window.__onAdRewardCancelled = () => { pendingRewardCb = null; };
+    window.__onInterstitialClosed = () => {
+      if (pendingIntCb) { const cb = pendingIntCb; pendingIntCb = null; cb(true); }
+    };
+
+    // =========================================================================
+    // 1. AUDIO (Web Audio API)
+    // =========================================================================
+    const SFX = {
+      enabled: true, ctx: null,
+      init() {
+        if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+      },
+      tone(freq, dur, type = 'sine', gain = 0.055, slide = null) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(freq, t);
+        if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + dur);
+      },
+      shoot() { this.tone(720, 0.06, 'triangle', 0.03, 250); },
+      hit() { this.tone(210, 0.05, 'square', 0.02, 110); },
+      explode() { this.tone(135, 0.22, 'sawtooth', 0.06, 38); },
+      bossDie() { this.tone(150, 0.35, 'sawtooth', 0.09, 30); setTimeout(() => this.tone(220, 0.3, 'square', 0.07, 45), 110); },
+      emp() { this.tone(540, 0.45, 'sawtooth', 0.08, 50); },
+      coin() { this.tone(940, 0.09, 'sine', 0.055, 1400); },
+      power() { this.tone(460, 0.14, 'triangle', 0.07, 920); },
+      hurt() { this.tone(175, 0.25, 'sawtooth', 0.08, 55); },
+      reward() { this.tone(523, 0.1, 'triangle', 0.07); setTimeout(() => this.tone(659, 0.1, 'triangle', 0.07), 80); setTimeout(() => this.tone(784, 0.2, 'triangle', 0.08), 160); }
+    };
+
+    // =========================================================================
+    // 2. AD MANAGER (Native Android Bridge OR Interactive Web Mock)
+    // =========================================================================
+    const MARKET_PROFILES = {
+      cis:   { name: 'СНГ / KZ',     nets: ['Yandex Ads', 'AdMob', 'Mintegral'], ecpm: { rewarded: [3.5, 7.2], interstitial: [1.5, 3.2], banner: [0.22, 0.55] } },
+      tier1: { name: 'Tier-1 US/UK', nets: ['AppLovin MAX', 'AdMob Bidding'],    ecpm: { rewarded: [19, 38],   interstitial: [9.5, 19],  banner: [1.1, 2.5] } },
+      mix:   { name: 'Микс',         nets: ['MAX', 'AdMob', 'Yandex Ads'],       ecpm: { rewarded: [8.5, 16.5],interstitial: [4.0, 8.5], banner: [0.45, 1.05] } }
+    };
+
+    const AdManager = {
+      market: 'cis', capSec: 45, graceRuns: 2, isAdsRemoved: false,
+      lastIntAt: 0, runs: 0, resets: 0, skipped: 0,
+      adRev: 0, iapRev: 0, rewCount: 0, intCount: 0, rewEcpmSum: 0,
+      inGameplay: false, activeAd: null,
+
+      randEcpm(fmt) { const [a, b] = MARKET_PROFILES[this.market].ecpm[fmt]; return +(a + Math.random() * (b - a)).toFixed(2); },
+      log(ev, msg = '', tone = 'default') {
+        const box = document.getElementById('eventLog'); if (!box) return;
+        const ts = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+        const c = tone === 'good' ? 'text-emerald-400' : tone === 'warn' ? 'text-amber-400' : tone === 'info' ? 'text-cyan-300' : 'text-slate-200';
+        const d = document.createElement('div');
+        d.innerHTML = `<span class="text-slate-500">[${ts}]</span> <span class="${c}"><b>${ev}</b> ${msg}</span>`;
+        box.prepend(d); while (box.children.length > 35) box.lastChild.remove();
+      },
+      canShowInt() {
+        if (this.isAdsRemoved) return { ok: false, reason: 'iap_ads_removed' };
+        if (this.runs < this.graceRuns) return { ok: false, reason: `grace (${this.runs}/${this.graceRuns})` };
+        const el = (Date.now() - this.lastIntAt) / 1000;
+        if (this.lastIntAt > 0 && el < this.capSec) return { ok: false, reason: `cooldown (${Math.ceil(this.capSec - el)}с)` };
+        return { ok: true, reason: 'ready' };
+      },
+      showRewarded(placement, title, onEarned) {
+        if (HAS_ANDROID_BRIDGE) {
+          pendingRewardCb = onEarned;
+          window.AndroidAds.showRewarded(placement);
+          return;
+        }
+        if (this.activeAd) return;
+        const ecpm = this.randEcpm('rewarded');
+        const net = MARKET_PROFILES[this.market].nets[Math.floor(Math.random() * MARKET_PROFILES[this.market].nets.length)];
+        this.log('ad_rewarded_started', `${placement} (${net})`, 'info');
+        this.openModal('REWARDED VIDEO', 2200, net, title, ecpm, true, () => {
+          this.rewCount++; this.rewEcpmSum += ecpm; this.adRev += ecpm / 1000;
+          this.lastIntAt = Date.now(); this.resets++;
+          this.log('ad_revenue_paid', `${placement} eCPM=\$${ecpm.toFixed(2)}`, 'good');
+          SFX.reward(); onEarned?.(); updateUI();
+        });
+      },
+      maybeShowInterstitial(onDone) {
+        if (HAS_ANDROID_BRIDGE) {
+          pendingIntCb = onDone;
+          window.AndroidAds.maybeShowInterstitial('gameover_restart');
+          return;
+        }
+        const chk = this.canShowInt();
+        if (!chk.ok) { this.skipped++; this.log('ad_interstitial_skipped', chk.reason, 'warn'); updateUI(); onDone?.(false); return; }
+        const ecpm = this.randEcpm('interstitial');
+        const net = MARKET_PROFILES[this.market].nets[0];
+        this.openModal('INTERSTITIAL AD', 1700, net, 'Межстраничная реклама', ecpm, false, () => {
+          this.intCount++; this.adRev += ecpm / 1000; this.lastIntAt = Date.now();
+          this.log('ad_revenue_paid', `gameover_restart eCPM=\$${ecpm.toFixed(2)}`, 'good');
+          onDone?.(true); updateUI();
+        });
+      },
+      showAppOpen() {
+        if (HAS_ANDROID_BRIDGE) { window.AndroidAds.maybeShowAppOpen(); return; }
+        if (this.isAdsRemoved || this.runs === 0) { this.log('app_open_skipped', this.isAdsRemoved ? 'ads_removed' : 'first_session', 'warn'); return; }
+        const ecpm = this.randEcpm('interstitial');
+        this.openModal('APP OPEN AD', 1600, 'AdMob', 'Возврат в игру (пауза ≥ 30с)', ecpm, false, () => {
+          this.adRev += ecpm / 1000; this.log('app_open_paid', `eCPM=\$${ecpm.toFixed(2)}`, 'good'); updateUI();
+        });
+      },
+      setBanner(vis) {
+        if (HAS_ANDROID_BRIDGE) { window.AndroidAds.setBannerVisible(vis); return; }
+        const slot = document.getElementById('bannerSlot'); if (!slot) return;
+        slot.style.opacity = this.isAdsRemoved ? '0.45' : (vis ? '1' : '0.2');
+        document.getElementById('bannerState').textContent = this.isAdsRemoved ? 'VIP' : (vis ? 'ON' : 'OFF');
+      },
+      openModal(type, ms, net, title, ecpm, allowCancel, onOk) {
+        this.activeAd = true;
+        const m = document.getElementById('adModal'), bar = document.getElementById('adProgressBar');
+        const cBtn = document.getElementById('adCancelBtn'), okBtn = document.getElementById('adCloseBtn');
+        document.getElementById('adBadge').textContent = type;
+        document.getElementById('adNetworkName').textContent = net;
+        document.getElementById('adTitle').textContent = title;
+        document.getElementById('adEcpmTag').textContent = `eCPM: \$${ecpm.toFixed(2)}`;
+        bar.style.width = '0%'; okBtn.classList.add('hidden'); cBtn.classList.toggle('hidden', !allowCancel);
+        m.classList.remove('hidden');
+        const t0 = performance.now(); let done = false;
+        const tick = () => {
+          if (!this.activeAd || done) return;
+          const el = performance.now() - t0;
+          bar.style.width = Math.min(100, (el / ms) * 100) + '%';
+          document.getElementById('adTimerText').textContent = el >= ms ? 'Готово' : `${Math.ceil((ms - el) / 1000)}с`;
+          if (el >= ms) { done = true; cBtn.classList.add('hidden'); okBtn.classList.remove('hidden'); return; }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        okBtn.onclick = () => { m.classList.add('hidden'); this.activeAd = false; onOk?.(); };
+        cBtn.onclick = () => { done = true; m.classList.add('hidden'); this.activeAd = false; };
+      }
+    };
+
+    // =========================================================================
+    // 3. DATA, MISSIONS, UPGRADES & SAVE
+    // =========================================================================
+    const SHIPS = [
+      { id: 'viper',  name: 'Перехватчик', color: '#38bdf8', accent: '#e0f2fe', fireRate: 13, hp: 3, price: 0,   unlocked: true },
+      { id: 'falcon', name: 'Сокол MK-II', color: '#a855f7', accent: '#f3e8ff', fireRate: 10, hp: 3, price: 150, unlocked: false },
+      { id: 'titan',  name: 'Титан',       color: '#f59e0b', accent: '#fef3c7', fireRate: 12, hp: 4, price: 260, unlocked: false },
+      { id: 'nova',   name: 'Нова X',      color: '#f43f5e', accent: '#ffe4e6', fireRate: 9,  hp: 4, price: 380, unlocked: false }
+    ];
+    const UPGRADES = [
+      { key: 'damage',   name: 'Урон бластера',    desc: '+0.4 урона за выстрел', max: 6, base: 35, step: 35 },
+      { key: 'fireRate', name: 'Скорострельность', desc: 'Быстрее залп',          max: 6, base: 40, step: 40 },
+      { key: 'hull',     name: 'Броня корпуса',    desc: '+1 макс. HP за 2 ур.',  max: 6, base: 45, step: 45 },
+      { key: 'magnet',   name: 'Магнит монет',     desc: 'Притягивает лут',       max: 5, base: 30, step: 30 },
+      { key: 'wingman',  name: 'Дрон-напарник',    desc: 'Авто-бот со стрельбой', max: 4, base: 60, step: 60 }
+    ];
+    const MISSIONS = [
+      { id: 'kill25', title: 'Сбить 25 врагов',  stat: 'kills',   target: 25, reward: 60 },
+      { id: 'boss1',  title: 'Победить босса',   stat: 'bosses',  target: 1,  reward: 90 },
+      { id: 'coin80', title: 'Собрать 80 монет', stat: 'coins',   target: 80, reward: 70 },
+      { id: 'wave4',  title: 'Дойти до 4 волны', stat: 'maxWave', target: 4,  reward: 80 }
+    ];
+
+    const state = {
+      screen: 'menu', paused: false, ultra3D: true,
+      coins: 0, bestScore: 0, score: 0, wave: 1, runCoins: 0, bombs: 1,
+      selectedShipId: 'viper', pendingTriple: false, revived: false, doubled: false,
+      combo: 0, comboTimer: 0,
+      upgrades: { damage: 1, fireRate: 1, hull: 1, magnet: 1, wingman: 0 },
+      stats: { kills: 0, bosses: 0, coins: 0, maxWave: 1 },
+      claimed: []
+    };
+
+    const SAVE_KEY = 'orbit_strike_3d_save';
+    function save() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+          coins: state.coins, bestScore: state.bestScore, selectedShipId: state.selectedShipId,
+          unlocked: SHIPS.filter(s => s.unlocked).map(s => s.id),
+          upgrades: state.upgrades, stats: state.stats, claimed: state.claimed
+        }));
+      } catch (_) {}
+    }
+    try {
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+      if (d) {
+        state.coins = d.coins || 0; state.bestScore = d.bestScore || 0;
+        if (d.selectedShipId) state.selectedShipId = d.selectedShipId;
+        if (Array.isArray(d.unlocked)) SHIPS.forEach(s => { if (d.unlocked.includes(s.id)) s.unlocked = true; });
+        if (d.upgrades) Object.assign(state.upgrades, d.upgrades);
+        if (d.stats) Object.assign(state.stats, d.stats);
+        if (Array.isArray(d.claimed)) state.claimed = d.claimed;
+      }
+    } catch (_) {}
+
+    // =========================================================================
+    // 4. 3D CANVAS ENGINE (Perspective Warp Stars, Grid Floor, 3D Rocks, Banking)
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = 360, H = 560, CX = W / 2, CY = H * 0.44;
+    canvas.width = W; canvas.height = H;
+
+    // 3D Warp Stars (x, y in [-1..1], z in [0.05..1])
+    const stars3D = Array.from({ length: 85 }, () => ({
+      x: (Math.random() - 0.5) * 2.2,
+      y: (Math.random() - 0.5) * 2.2,
+      z: Math.random() * 0.95 + 0.05,
+      hue: Math.random() < 0.25 ? 190 : 215
+    }));
+
+    // 3D Spinning Wireframe Asteroids (ambient depth layer)
+    const rocks3D = Array.from({ length: 5 }, (_, i) => ({
+      x: (Math.random() - 0.5) * 2.0,
+      y: (Math.random() - 0.5) * 1.4,
+      z: 0.25 + i * 0.22,
+      rx: Math.random() * 6, ry: Math.random() * 6,
+      vrx: (Math.random() - 0.5) * 0.04, vry: (Math.random() - 0.5) * 0.05,
+      size: 16 + Math.random() * 14
+    }));
+
+    let gridScroll = 0;
+    let ship, wingman, bullets, eBullets, enemies, pickups, particles, rings, boss, shake, waveKills, waveTarget, spawnTimer, rafId;
+    const input = { left: false, right: false, dragX: null };
+
+    const cfgShip = () => SHIPS.find(s => s.id === state.selectedShipId) || SHIPS[0];
+    function boom(x, y, color, count = 12, spd = 3.5, ring = false) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, s = 0.7 + Math.random() * spd;
+        particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color, r: 1.5 + Math.random() * 2.8 });
+      }
+      if (ring && state.ultra3D) rings.push({ x, y, r: 8, maxR: 48, life: 1, color });
+    }
+    let bannerT = null;
+    function showBanner(txt) {
+      const el = document.getElementById('waveBanner');
+      document.getElementById('waveBannerText').textContent = txt;
+      el.classList.remove('hidden'); clearTimeout(bannerT);
+      bannerT = setTimeout(() => el.classList.add('hidden'), 1450);
+    }
+
+    function initRun(revive = false) {
+      const c = cfgShip();
+      const maxHp = c.hp + Math.floor((state.upgrades.hull - 1) / 2);
+      if (!revive) {
+        state.score = 0; state.wave = 1; state.runCoins = 0; state.combo = 0; state.comboTimer = 0;
+        state.revived = false; state.doubled = false; if (state.bombs < 1) state.bombs = 1;
+        bullets = []; eBullets = []; enemies = []; pickups = []; particles = []; rings = []; boss = null;
+        waveKills = 0; waveTarget = 10; spawnTimer = 22; shake = 0;
+        ship = {
+          x: W / 2, y: H - 78, vx: 0, bank: 0,
+          hp: maxHp, maxHp, invuln: 90, fireCd: 0,
+          tripleTimer: state.pendingTriple ? 60 * 14 : 0, rapidTimer: 0
+        };
+        wingman = { x: W / 2 - 38, y: H - 88, angle: 0, fireCd: 15 };
+        state.pendingTriple = false;
+      } else {
+        ship.hp = Math.max(2, Math.ceil(ship.maxHp / 2)); ship.invuln = 210;
+        eBullets = []; enemies.forEach(e => boom(e.x, e.y, '#22d3ee', 10, 4, true)); enemies = []; shake = 12;
+      }
+      updateUI();
+    }
+
+    function startGame() {
+      SFX.init(); state.screen = 'playing'; state.paused = false;
+      AdManager.inGameplay = true; AdManager.setBanner(false);
+      ['menuOverlay', 'gameOverOverlay', 'hangarOverlay', 'pauseOverlay'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('pauseBtn').classList.remove('hidden');
+      initRun(false); showBanner('ВОЛНА 1');
+      if (HAS_ANDROID_BRIDGE) window.AndroidAds.onRunStart?.();
+      if (!rafId) loop();
+    }
+
+    function togglePause(force) {
+      if (state.screen !== 'playing' || AdManager.activeAd) return;
+      state.paused = typeof force === 'boolean' ? force : !state.paused;
+      document.getElementById('pauseOverlay').classList.toggle('hidden', !state.paused);
+    }
+
+    function triggerEMP() {
+      if (state.screen !== 'playing' || state.paused || AdManager.activeAd || state.bombs <= 0) return;
+      state.bombs--; SFX.emp(); shake = 15; eBullets = [];
+      rings.push({ x: ship.x, y: ship.y, r: 10, maxR: 320, life: 1, color: '#22d3ee' });
+      enemies.forEach(e => { e.hp -= 12; boom(e.x, e.y, '#22d3ee', 10, 4, true); });
+      if (boss) { boss.hp -= 18; boom(boss.x, boss.y, '#facc15', 22, 5, true); }
+      updateUI();
+    }
+
+    function spawnEnemy() {
+      const r = Math.random(), sc = 1 + (state.wave - 1) * 0.22;
+      if (r < 0.55) enemies.push({ type: 'scout', x: 28 + Math.random() * (W - 56), y: -26, vy: 1.7 + state.wave * 0.14, hp: Math.ceil(sc), maxHp: Math.ceil(sc), r: 14, color: '#fb7185', fireCd: 65 + Math.random() * 55, pts: 15, coins: 2, rot: 0 });
+      else if (r < 0.85) enemies.push({ type: 'zig', x: 34 + Math.random() * (W - 68), y: -26, t: Math.random() * 6, vy: 1.45 + state.wave * 0.1, hp: Math.ceil(2 * sc), maxHp: Math.ceil(2 * sc), r: 16, color: '#c084fc', fireCd: 55 + Math.random() * 50, pts: 25, coins: 4, rot: 0 });
+      else enemies.push({ type: 'tank', x: 40 + Math.random() * (W - 80), y: -32, vy: 0.95 + state.wave * 0.06, hp: Math.ceil(5 * sc), maxHp: Math.ceil(5 * sc), r: 22, color: '#f97316', fireCd: 72, pts: 45, coins: 7, rot: 0 });
+    }
+
+    function spawnBoss() {
+      const maxHp = 50 + state.wave * 24;
+      boss = { x: W / 2, y: -60, targetY: 92, vx: 1.85, hp: maxHp, maxHp, r: 42, fireCd: 40, phase: 0, rot: 0, name: `ДРЕДНОУТ MK-${Math.floor(state.wave / 3)}` };
+      document.getElementById('bossName').textContent = boss.name;
+      document.getElementById('bossHud').classList.remove('hidden');
+      showBanner(`⚠ ${boss.name}`);
+    }
+
+    function endGame() {
+      if (state.screen !== 'playing') return;
+      state.screen = 'gameover'; state.paused = false;
+      AdManager.inGameplay = false; AdManager.setBanner(true); AdManager.runs++;
+      if (HAS_ANDROID_BRIDGE) window.AndroidAds.onRunFinished?.();
+      ['bossHud', 'pauseBtn', 'pauseOverlay'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      SFX.hurt();
+      if (state.score > state.bestScore) state.bestScore = state.score;
+      state.coins += state.runCoins; state.stats.coins += state.runCoins;
+      if (state.wave > state.stats.maxWave) state.stats.maxWave = state.wave;
+      save();
+      document.getElementById('goScore').textContent = state.score;
+      document.getElementById('goWave').textContent = state.wave;
+      document.getElementById('goBest').textContent = state.bestScore;
+      document.getElementById('goCoins').textContent = state.runCoins;
+      document.getElementById('goCoinsX2').textContent = state.runCoins * 2;
+      document.getElementById('reviveBtn').classList.toggle('hidden', state.revived);
+      document.getElementById('doubleCoinsBtn').classList.toggle('hidden', state.doubled || state.runCoins <= 0);
+      const chk = AdManager.canShowInt();
+      document.getElementById('interstitialHint').textContent = HAS_ANDROID_BRIDGE
+        ? ''
+        : (chk.ok ? 'При «Ещё раз» сработает Interstitial' : `Interstitial пропустится: ${chk.reason}`);
+      document.getElementById('gameOverOverlay').classList.remove('hidden');
+      updateUI();
+    }
+
+    function hurtPlayer() {
+      if (ship.invuln > 0) return;
+      ship.hp--; ship.invuln = 90; shake = 11; SFX.hurt();
+      boom(ship.x, ship.y, '#f43f5e', 18, 4.5, true); updateUI();
+      if (ship.hp <= 0) endGame();
+    }
+
+    function update() {
+      const warpSpeed = state.screen === 'playing' ? 0.018 : 0.008;
+      gridScroll = (gridScroll + (state.screen === 'playing' ? 2.4 : 0.9)) % 36;
+      for (const s of stars3D) {
+        s.z -= warpSpeed;
+        if (s.z <= 0.04) { s.x = (Math.random() - 0.5) * 2.2; s.y = (Math.random() - 0.5) * 2.2; s.z = 1; }
+      }
+      for (const rk of rocks3D) {
+        rk.z -= warpSpeed * 0.65; rk.rx += rk.vrx; rk.ry += rk.vry;
+        if (rk.z <= 0.08) { rk.x = (Math.random() - 0.5) * 2.2; rk.y = (Math.random() - 0.5) * 1.4; rk.z = 1.2; }
+      }
+      if (shake > 0) shake *= 0.85;
+      if (state.screen !== 'playing' || state.paused || AdManager.activeAd) return;
+
+      const prevX = ship.x;
+      if (input.dragX !== null) ship.x += Math.max(-10, Math.min(10, (input.dragX - ship.x) * 0.36));
+      else { if (input.left) ship.x -= 5.6; if (input.right) ship.x += 5.6; }
+      ship.x = Math.max(22, Math.min(W - 22, ship.x));
+      ship.vx = ship.x - prevX;
+      // Smooth 3D bank roll angle based on strafe velocity
+      ship.bank += ((ship.vx * 0.085) - ship.bank) * 0.22;
+
+      if (ship.invuln > 0) ship.invuln--;
+      if (ship.tripleTimer > 0) ship.tripleTimer--;
+      if (ship.rapidTimer > 0) ship.rapidTimer--;
+      if (state.comboTimer > 0) { state.comboTimer--; if (state.comboTimer <= 0) state.combo = 0; }
+
+      const mult = Math.min(5, 1 + Math.floor(state.combo / 4));
+      const cb = document.getElementById('comboBadge');
+      cb.classList.toggle('hidden', mult <= 1); if (mult > 1) cb.textContent = `x${mult}`;
+      const buffs = [];
+      if (ship.tripleTimer > 0) buffs.push(`<span class="px-2 py-0.5 rounded-full bg-cyan-500/80 text-slate-950 text-[11px] font-bold">3x ${Math.ceil(ship.tripleTimer/60)}с</span>`);
+      if (ship.rapidTimer > 0) buffs.push(`<span class="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-bold">RAPID ${Math.ceil(ship.rapidTimer/60)}с</span>`);
+      if (ship.invuln > 0) buffs.push(`<span class="px-2 py-0.5 rounded-full bg-emerald-500/85 text-white text-[11px] font-bold">ЩИТ</span>`);
+      document.getElementById('buffBar').innerHTML = buffs.join('');
+
+      // Player Auto-Fire
+      const c = cfgShip(), dmg = 1 + (state.upgrades.damage - 1) * 0.4;
+      const baseRate = Math.max(5, c.fireRate - (state.upgrades.fireRate - 1));
+      if (--ship.fireCd <= 0) {
+        ship.fireCd = ship.rapidTimer > 0 ? Math.max(4, baseRate - 4) : baseRate;
+        SFX.shoot();
+        if (ship.tripleTimer > 0) {
+          bullets.push({ x: ship.x, y: ship.y - 20, vx: 0, vy: -10, dmg, color: '#22d3ee' });
+          bullets.push({ x: ship.x - 10, y: ship.y - 12, vx: -1.9, vy: -9.5, dmg, color: '#7dd3fc' });
+          bullets.push({ x: ship.x + 10, y: ship.y - 12, vx: 1.9, vy: -9.5, dmg, color: '#7dd3fc' });
+        } else {
+          bullets.push({ x: ship.x - 7, y: ship.y - 16, vx: 0, vy: -10, dmg, color: c.color });
+          bullets.push({ x: ship.x + 7, y: ship.y - 16, vx: 0, vy: -10, dmg, color: c.color });
+        }
+      }
+
+      // Wingman Bot AI
+      if (state.upgrades.wingman > 0) {
+        wingman.angle += 0.055;
+        wingman.x += (ship.x + Math.cos(wingman.angle) * 40 - wingman.x) * 0.16;
+        wingman.y += (ship.y - 10 + Math.sin(wingman.angle * 2) * 10 - wingman.y) * 0.16;
+        if (--wingman.fireCd <= 0) {
+          let tgt = boss || enemies.reduce((best, e) => (!best || Math.hypot(e.x - wingman.x, e.y - wingman.y) < Math.hypot(best.x - wingman.x, best.y - wingman.y)) ? e : best, null);
+          if (tgt) {
+            const a = Math.atan2(tgt.y - wingman.y, tgt.x - wingman.x);
+            bullets.push({ x: wingman.x, y: wingman.y, vx: Math.cos(a) * 9.5, vy: Math.sin(a) * 9.5, dmg: 0.65 + (state.upgrades.wingman - 1) * 0.45, color: '#4ade80' });
+            wingman.fireCd = Math.max(11, 28 - state.upgrades.wingman * 4);
+          } else wingman.fireCd = 8;
+        }
+      }
+
+      // Waves
+      if (!boss) {
+        if (--spawnTimer <= 0 && waveKills < waveTarget) { spawnEnemy(); spawnTimer = Math.max(24, 56 - state.wave * 4); }
+        if (waveKills >= waveTarget && enemies.length === 0) {
+          if (state.wave % 3 === 0) spawnBoss();
+          else { state.wave++; if (state.wave > state.stats.maxWave) state.stats.maxWave = state.wave; waveKills = 0; waveTarget = 9 + state.wave * 3; showBanner(`ВОЛНА ${state.wave}`); updateUI(); }
+        }
+      }
+
+      bullets.forEach(b => { b.x += b.vx; b.y += b.vy; });
+      bullets = bullets.filter(b => b.y > -16 && b.y < H + 16 && b.x > -16 && b.x < W + 16);
+
+      eBullets.forEach(eb => {
+        eb.x += eb.vx; eb.y += eb.vy;
+        if (Math.hypot(eb.x - ship.x, eb.y - ship.y) < 13) { eb.hit = true; hurtPlayer(); }
+      });
+      eBullets = eBullets.filter(eb => !eb.hit && eb.y < H + 16 && eb.x > -16 && eb.x < W + 16);
+
+      enemies.forEach(e => {
+        e.rot += 0.03;
+        if (e.type === 'zig') { e.t += 0.08; e.x += Math.sin(e.t) * 2.1; }
+        e.y += e.vy; e.x = Math.max(20, Math.min(W - 20, e.x));
+        if (--e.fireCd <= 0 && e.y > 20) {
+          e.fireCd = e.type === 'tank' ? 85 : 105;
+          eBullets.push({ x: e.x, y: e.y + e.r, vx: 0, vy: 3.7 + state.wave * 0.12, color: '#fb7185' });
+        }
+        bullets.forEach(b => {
+          if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 5) { b.y = -999; e.hp -= b.dmg; SFX.hit(); boom(b.x, b.y, '#e2e8f0', 3, 2); }
+        });
+        if (Math.hypot(e.x - ship.x, e.y - ship.y) < e.r + 13) { e.hp = 0; hurtPlayer(); }
+        if (e.hp <= 0) {
+          e.dead = true; SFX.explode(); shake = Math.max(shake, 4.5);
+          boom(e.x, e.y, e.color, 14, 3.8, true);
+          state.combo++; state.comboTimer = 150; state.score += e.pts * mult;
+          state.runCoins += e.coins; state.stats.kills++; waveKills++;
+          if (Math.random() < 0.28) {
+            const r = Math.random();
+            pickups.push({ x: e.x, y: e.y, type: r < 0.55 ? 'coin' : r < 0.75 ? 'triple' : r < 0.9 ? 'rapid' : 'heal', vy: 1.75 });
+          }
+          updateUI();
+        }
+      });
+      enemies = enemies.filter(e => !e.dead && e.y < H + 35);
+
+      if (boss) {
+        boss.rot += 0.025;
+        if (boss.y < boss.targetY) boss.y += 1.6;
+        else { boss.x += boss.vx; if (boss.x < 56 || boss.x > W - 56) boss.vx *= -1; }
+        if (--boss.fireCd <= 0 && boss.y >= boss.targetY) {
+          boss.fireCd = 38; boss.phase++;
+          const arr = boss.phase % 2 === 0 ? [-1.5, -0.75, 0, 0.75, 1.5] : [-1.1, 0, 1.1];
+          arr.forEach(vx => eBullets.push({ x: boss.x, y: boss.y + 28, vx, vy: 4, color: '#facc15' }));
+        }
+        bullets.forEach(b => {
+          if (Math.hypot(b.x - boss.x, b.y - boss.y) < boss.r) { b.y = -999; boss.hp -= b.dmg; SFX.hit(); boom(b.x, b.y, '#fbbf24', 3, 2); }
+        });
+        const pct = Math.max(0, Math.round((boss.hp / boss.maxHp) * 100));
+        document.getElementById('bossHpFill').style.width = pct + '%';
+        document.getElementById('bossHpText').textContent = pct + '%';
+        if (boss.hp <= 0) {
+          SFX.bossDie(); shake = 20; boom(boss.x, boss.y, '#facc15', 38, 6, true);
+          state.score += 350; state.runCoins += 40; state.stats.bosses++; state.wave++;
+          if (state.wave > state.stats.maxWave) state.stats.maxWave = state.wave;
+          waveKills = 0; waveTarget = 10 + state.wave * 3; boss = null;
+          document.getElementById('bossHud').classList.add('hidden');
+          showBanner(`ВОЛНА ${state.wave}`); updateUI();
+        }
+      }
+
+      const magnetR = 36 + (state.upgrades.magnet - 1) * 38;
+      pickups.forEach(pk => {
+        pk.y += pk.vy;
+        const dx = ship.x - pk.x, dy = ship.y - pk.y, d = Math.hypot(dx, dy);
+        if (d < magnetR && d > 1) { pk.x += (dx / d) * 4.8; pk.y += (dy / d) * 4.8; }
+        if (d < 22) {
+          pk.taken = true;
+          if (pk.type === 'coin') { state.runCoins += 6; SFX.coin(); }
+          else if (pk.type === 'triple') { ship.tripleTimer = 60 * 10; SFX.power(); }
+          else if (pk.type === 'rapid') { ship.rapidTimer = 60 * 9; SFX.power(); }
+          else { ship.hp = Math.min(ship.maxHp, ship.hp + 1); SFX.power(); }
+          updateUI();
+        }
+      });
+      pickups = pickups.filter(pk => !pk.taken && pk.y < H + 20);
+
+      particles.forEach(pt => { pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.032; });
+      particles = particles.filter(pt => pt.life > 0);
+      rings.forEach(rg => { rg.r += (rg.maxR - rg.r) * 0.14; rg.life -= 0.045; });
+      rings = rings.filter(rg => rg.life > 0);
+    }
+
+    function draw3DRock(rk) {
+      const f = 170 / rk.z;
+      const sx = CX + rk.x * f, sy = CY + rk.y * f;
+      const sz = rk.size / (rk.z * 1.4);
+      if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) return;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${Math.min(0.28, (1.2 - rk.z) * 0.35)})`;
+      ctx.lineWidth = 1.1;
+      const verts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + rk.ry;
+        const x = Math.cos(a) * sz;
+        const y = Math.sin(a) * sz * Math.cos(rk.rx);
+        verts.push([x, y]);
+      }
+      ctx.beginPath();
+      verts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(verts[0][0], verts[0][1]); ctx.lineTo(verts[3][0], verts[3][1]);
+      ctx.moveTo(verts[1][0], verts[1][1]); ctx.lineTo(verts[4][0], verts[4][1]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.save();
+      if (shake > 0.4) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+      // Deep nebula gradient
+      const bg = ctx.createRadialGradient(CX, CY, 15, CX, CY, H * 0.85);
+      bg.addColorStop(0, '#0d1b38');
+      bg.addColorStop(0.5, '#060c1f');
+      bg.addColorStop(1, '#02040a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(-10, -10, W + 20, H + 20);
+
+      // 3D Perspective Neon Floor Grid
+      if (state.ultra3D) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.14)';
+        ctx.lineWidth = 1;
+        const horizon = H * 0.36;
+        for (let i = -5; i <= 5; i++) {
+          ctx.beginPath();
+          ctx.moveTo(CX + i * 16, horizon);
+          ctx.lineTo(CX + i * 95, H);
+          ctx.stroke();
+        }
+        for (let j = 0; j < 10; j++) {
+          const p = ((j * 36 + gridScroll) % 360) / 360;
+          const y = horizon + Math.pow(p, 1.9) * (H - horizon);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3D Warp Stars with streaking trails
+      for (const s of stars3D) {
+        const k = 180 / s.z;
+        const x = CX + s.x * k, y = CY + s.y * k;
+        if (x < 0 || x > W || y < 0 || y > H) continue;
+        const k2 = 180 / (s.z + (state.screen === 'playing' ? 0.045 : 0.015));
+        const x2 = CX + s.x * k2, y2 = CY + s.y * k2;
+        const alpha = Math.min(1, (1 - s.z) * 1.25);
+        ctx.strokeStyle = `hsla(${s.hue}, 90%, 82%, ${alpha})`;
+        ctx.lineWidth = Math.max(0.8, (1 - s.z) * 2.1);
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke();
+      }
+
+      // 3D Rotating Wireframe Asteroids
+      if (state.ultra3D) rocks3D.forEach(draw3DRock);
+
+      if (bullets) {
+        // Shockwave rings
+        rings.forEach(rg => {
+          ctx.save();
+          ctx.strokeStyle = rg.color;
+          ctx.globalAlpha = Math.max(0, rg.life);
+          ctx.lineWidth = 3 * rg.life;
+          ctx.beginPath();
+          ctx.ellipse(rg.x, rg.y, rg.r, rg.r * 0.72, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // Glowing player plasma bolts
+        ctx.save();
+        if (state.ultra3D) ctx.shadowBlur = 10;
+        bullets.forEach(b => {
+          ctx.fillStyle = b.color;
+          if (state.ultra3D) ctx.shadowColor = b.color;
+          ctx.beginPath(); ctx.roundRect(b.x - 2.3, b.y - 8, 4.6, 16, 2); ctx.fill();
+        });
+        ctx.restore();
+
+        // Enemy bullets
+        eBullets.forEach(eb => {
+          ctx.fillStyle = eb.color;
+          ctx.beginPath(); ctx.arc(eb.x, eb.y, 4.6, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.arc(eb.x, eb.y, 1.8, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Pickups
+        pickups.forEach(pk => {
+          ctx.fillStyle = pk.type === 'coin' ? '#facc15' : pk.type === 'triple' ? '#22d3ee' : pk.type === 'rapid' ? '#f97316' : '#34d399';
+          ctx.beginPath(); ctx.arc(pk.x, pk.y, 9, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#0f172a'; ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(pk.type === 'coin' ? '$' : pk.type === 'triple' ? '3' : pk.type === 'rapid' ? 'R' : '+', pk.x, pk.y + 0.5);
+        });
+
+        // Enemies with 3D bevel highlight
+        enemies.forEach(e => {
+          ctx.save();
+          ctx.translate(e.x, e.y);
+          ctx.fillStyle = e.color;
+          if (e.type === 'scout') {
+            ctx.beginPath(); ctx.moveTo(0, e.r); ctx.lineTo(-e.r, -e.r * 0.7); ctx.lineTo(e.r, -e.r * 0.7); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.35)';
+            ctx.beginPath(); ctx.moveTo(0, e.r); ctx.lineTo(0, -e.r * 0.7); ctx.lineTo(e.r, -e.r * 0.7); ctx.closePath(); ctx.fill();
+          } else if (e.type === 'zig') {
+            ctx.rotate(Math.sin(e.rot) * 0.35);
+            ctx.beginPath(); ctx.moveTo(0, e.r); ctx.lineTo(-e.r, 0); ctx.lineTo(0, -e.r); ctx.lineTo(e.r, 0); ctx.closePath(); ctx.fill();
+          } else {
+            ctx.beginPath(); ctx.roundRect(-e.r, -e.r * 0.8, e.r * 2, e.r * 1.6, 6); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5; ctx.stroke();
+          }
+          ctx.restore();
+          if (e.hp < e.maxHp) {
+            ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(e.x - 14, e.y - e.r - 6, 28, 3);
+            ctx.fillStyle = '#4ade80'; ctx.fillRect(e.x - 14, e.y - e.r - 6, 28 * (e.hp / e.maxHp), 3);
+          }
+        });
+
+        // Boss with 3D rotating orbital ring
+        if (boss) {
+          ctx.save();
+          ctx.translate(boss.x, boss.y);
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 56, 18, Math.sin(boss.rot) * 0.4, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#e11d48';
+          ctx.beginPath(); ctx.roundRect(-42, -24, 84, 48, 12); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.18)';
+          ctx.fillRect(-38, -20, 76, 14);
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#881337';
+          ctx.fillRect(-32, 16, 14, 14); ctx.fillRect(18, 16, 14, 14);
+          ctx.restore();
+        }
+
+        // Particles
+        particles.forEach(pt => {
+          ctx.globalAlpha = Math.max(0, pt.life);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+
+        // Player Ship with 3D banking roll & shadow
+        if (ship) {
+          const c = cfgShip();
+          const blink = ship.invuln > 0 && Math.floor(ship.invuln / 5) % 2 === 0;
+          if (!blink) {
+            ctx.save();
+            ctx.translate(ship.x, ship.y);
+            // Ground depth shadow
+            if (state.ultra3D) {
+              ctx.fillStyle = 'rgba(0,0,0,0.45)';
+              ctx.beginPath(); ctx.ellipse(0, 26, 16, 5, 0, 0, Math.PI * 2); ctx.fill();
+            }
+            // Apply 3D horizontal scale/tilt for banking illusion
+            const scaleX = Math.max(0.68, 1 - Math.abs(ship.bank) * 0.48);
+            ctx.rotate(ship.bank * 0.35);
+            ctx.scale(scaleX, 1);
+
+            // Volumetric engine flame
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath(); ctx.moveTo(-6, 14); ctx.lineTo(0, 26 + Math.random() * 8); ctx.lineTo(6, 14); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.moveTo(-3, 14); ctx.lineTo(0, 21 + Math.random() * 4); ctx.lineTo(3, 14); ctx.closePath(); ctx.fill();
+
+            // Left / Right wing 3D shading
+            ctx.fillStyle = c.color;
+            ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(-17, 15); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = c.accent;
+            ctx.globalAlpha = 0.85;
+            ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(17, 15); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill();
+            ctx.globalAlpha = 1;
+
+            // Cockpit dome
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath(); ctx.ellipse(0, -3, 4.5, 8.5, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+            ctx.beginPath(); ctx.ellipse(-1.2, -5.5, 1.5, 3, -0.2, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          }
+          if (ship.invuln > 0) {
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.ellipse(ship.x, ship.y, 24, 20, 0, 0, Math.PI * 2); ctx.stroke();
+          }
+          if (state.upgrades.wingman > 0) {
+            ctx.save();
+            ctx.translate(wingman.x, wingman.y);
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#dcfce7';
+            ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = 'rgba(74,222,128,0.55)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    function loop() { update(); draw(); rafId = requestAnimationFrame(loop); }
+
+    // =========================================================================
+    // 5. UI, HANGAR & ANALYTICS
+    // =========================================================================
+    function updateUI() {
+      document.getElementById('hudWave').textContent = state.wave;
+      document.getElementById('hudScore').textContent = state.score;
+      document.getElementById('hudCoins').textContent = state.coins + (state.screen === 'playing' ? state.runCoins : 0);
+      document.getElementById('hudHp').textContent = ship ? '♥'.repeat(Math.max(0, ship.hp)) : '♥♥♥';
+      document.getElementById('bombCount').textContent = state.bombs;
+      document.getElementById('menuRunNum').textContent = AdManager.runs + 1;
+      document.getElementById('shipNameHud').textContent = cfgShip().name;
+      document.getElementById('starterWeaponLabel').textContent = state.pendingTriple ? 'Тройной готов ✓' : 'Тройной залп';
+
+      const gl = Math.max(0, AdManager.graceRuns - AdManager.runs);
+      const gb = document.getElementById('menuGraceBadge');
+      gb.textContent = AdManager.isAdsRemoved ? 'VIP (No Ads)' : (gl > 0 ? `Grace: ${gl}` : 'Mediation Active');
+
+      if (HAS_ANDROID_BRIDGE) return;
+      document.getElementById('kpiRevenue').textContent = `\$${(AdManager.adRev + AdManager.iapRev).toFixed(3)}`;
+      document.getElementById('kpiIapNote').textContent = AdManager.iapRev > 0 ? `Ad \$${AdManager.adRev.toFixed(3)} + IAP` : 'Только реклама';
+      document.getElementById('kpiRewarded').textContent = AdManager.rewCount;
+      document.getElementById('kpiRewardedEcpm').textContent = AdManager.rewCount > 0 ? `eCPM \$${(AdManager.rewEcpmSum / AdManager.rewCount).toFixed(2)}` : 'eCPM —';
+      document.getElementById('kpiInterstitial').textContent = AdManager.intCount;
+      document.getElementById('kpiIntSkipped').textContent = `проп: ${AdManager.skipped}`;
+      document.getElementById('stateGrace').textContent = `${Math.min(AdManager.runs, AdManager.graceRuns)}/${AdManager.graceRuns}`;
+      const el = (Date.now() - AdManager.lastIntAt) / 1000;
+      document.getElementById('stateCap').textContent = AdManager.lastIntAt === 0 || el >= AdManager.capSec ? 'Готов' : `${Math.ceil(AdManager.capSec - el)}с`;
+      document.getElementById('stateRewardReset').textContent = AdManager.resets;
+      document.getElementById('fxModeText').textContent = state.ultra3D ? 'ULTRA 3D' : 'CLASSIC';
+    }
+
+    function renderShips() {
+      document.getElementById('hangarCoins').textContent = `${state.coins} 🪙`;
+      const b = document.getElementById('shipList');
+      b.innerHTML = SHIPS.map(s => `
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+          <div><p class="font-bold text-xs">${s.name}</p><p class="text-[11px] text-slate-400">HP: ${s.hp} · Темп: ${Math.round(60 / s.fireRate)}/с</p></div>
+          <div class="flex gap-1.5">
+            ${s.unlocked ? `<button data-sel="${s.id}" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${state.selectedShipId === s.id ? 'bg-emerald-500 text-white' : 'bg-cyan-500 text-slate-950'}">${state.selectedShipId === s.id ? 'Выбран' : 'Взять'}</button>`
+            : `<button data-buy="${s.id}" class="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">${s.price} 🪙</button>
+               <button data-ad="${s.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer">▶</button>`}
+          </div>
+        </div>
+      `).join('');
+      b.querySelectorAll('[data-sel]').forEach(el => el.onclick = () => { state.selectedShipId = el.dataset.sel; save(); renderShips(); updateUI(); });
+      b.querySelectorAll('[data-buy]').forEach(el => el.onclick = () => {
+        const s = SHIPS.find(x => x.id === el.dataset.buy);
+        if (state.coins >= s.price) { state.coins -= s.price; s.unlocked = true; state.selectedShipId = s.id; save(); SFX.reward(); renderShips(); updateUI(); }
+      });
+      b.querySelectorAll('[data-ad]').forEach(el => el.onclick = () => {
+        const s = SHIPS.find(x => x.id === el.dataset.ad);
+        AdManager.showRewarded('unlock_ship_ad', `Открыть «${s.name}»`, () => { s.unlocked = true; state.selectedShipId = s.id; save(); renderShips(); updateUI(); });
+      });
+    }
+
+    function renderUpgrades() {
+      document.getElementById('hangarCoins').textContent = `${state.coins} 🪙`;
+      const b = document.getElementById('upgradeList');
+      b.innerHTML = UPGRADES.map(u => {
+        const lvl = state.upgrades[u.key] || 0, cost = u.base + lvl * u.step;
+        return `
+          <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+            <div><p class="font-bold text-xs">${u.name} <span class="text-cyan-400 font-mono">Lv.${lvl}/${u.max}</span></p><p class="text-[11px] text-slate-400">${u.desc}</p></div>
+            ${lvl >= u.max ? `<span class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-400 text-xs font-bold">MAX</span>`
+            : `<div class="flex gap-1.5"><button data-up="${u.key}" class="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer">${cost} 🪙</button>
+               <button data-upad="${u.key}" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer">▶</button></div>`}
+          </div>`;
+      }).join('');
+      b.querySelectorAll('[data-up]').forEach(el => el.onclick = () => {
+        const u = UPGRADES.find(x => x.key === el.dataset.up), lvl = state.upgrades[u.key] || 0, cost = u.base + lvl * u.step;
+        if (lvl < u.max && state.coins >= cost) { state.coins -= cost; state.upgrades[u.key] = lvl + 1; save(); SFX.reward(); renderUpgrades(); updateUI(); }
+      });
+      b.querySelectorAll('[data-upad]').forEach(el => el.onclick = () => {
+        const u = UPGRADES.find(x => x.key === el.dataset.upad);
+        AdManager.showRewarded('free_upgrade_ad', `Апгрейд «${u.name}» +1`, () => { if ((state.upgrades[u.key] || 0) < u.max) { state.upgrades[u.key]++; save(); renderUpgrades(); updateUI(); } });
+      });
+    }
+
+    function renderMissions() {
+      document.getElementById('hangarCoins').textContent = `${state.coins} 🪙`;
+      const b = document.getElementById('missionList');
+      b.innerHTML = MISSIONS.map(m => {
+        const cur = Math.min(m.target, state.stats[m.stat] || 0), done = cur >= m.target, cl = state.claimed.includes(m.id);
+        return `
+          <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+            <div class="flex justify-between text-xs"><b>${m.title}</b><span class="text-amber-400 font-mono">+${m.reward} 🪙</span></div>
+            <div class="flex items-center gap-2"><div class="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden"><div class="h-full ${done ? 'bg-emerald-400' : 'bg-cyan-400'}" style="width:${Math.round(cur / m.target * 100)}%"></div></div><span class="text-[11px] font-mono">${cur}/${m.target}</span></div>
+            ${cl ? `<p class="text-[11px] text-emerald-400 font-semibold">Получено ✓</p>` : done ? `<div class="flex gap-1.5"><button data-mc="${m.id}" class="flex-1 py-1.5 rounded-lg bg-emerald-500 text-white text-xs font-bold cursor-pointer">Забрать ${m.reward}</button><button data-mc2="${m.id}" class="flex-1 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer">▶ x2</button></div>` : ''}
+          </div>`;
+      }).join('');
+      b.querySelectorAll('[data-mc]').forEach(el => el.onclick = () => { const m = MISSIONS.find(x => x.id === el.dataset.mc); state.claimed.push(m.id); state.coins += m.reward; save(); SFX.reward(); renderMissions(); updateUI(); });
+      b.querySelectorAll('[data-mc2]').forEach(el => el.onclick = () => { const m = MISSIONS.find(x => x.id === el.dataset.mc2); AdManager.showRewarded('mission_reward_x2', `x2 за задание (+${m.reward * 2})`, () => { state.claimed.push(m.id); state.coins += m.reward * 2; save(); renderMissions(); updateUI(); }); });
+    }
+
+    function switchTab(t) {
+      const a = 'py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-bold cursor-pointer';
+      const i = 'py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer';
+      document.getElementById('shipList').classList.toggle('hidden', t !== 'ships');
+      document.getElementById('upgradeList').classList.toggle('hidden', t !== 'upgrades');
+      document.getElementById('missionList').classList.toggle('hidden', t !== 'missions');
+      document.getElementById('tabShips').className = t === 'ships' ? a : i;
+      document.getElementById('tabUpgrades').className = t === 'upgrades' ? a : i;
+      document.getElementById('tabMissions').className = t === 'missions' ? a : i;
+      if (t === 'ships') renderShips(); else if (t === 'upgrades') renderUpgrades(); else renderMissions();
+    }
+
+    // Bindings
+    document.getElementById('playBtn').onclick = startGame;
+    document.getElementById('bombBtn').onclick = triggerEMP;
+    document.getElementById('pauseBtn').onclick = () => togglePause();
+    document.getElementById('resumeBtn').onclick = () => togglePause(false);
+    document.getElementById('pauseBombAdBtn').onclick = () => AdManager.showRewarded('free_emp_bomb', '+1 EMP Бомба', () => { state.bombs++; updateUI(); });
+    document.getElementById('pauseExitBtn').onclick = () => {
+      state.paused = false; state.screen = 'menu'; AdManager.inGameplay = false; AdManager.setBanner(true);
+      ['pauseOverlay', 'pauseBtn', 'bossHud'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      document.getElementById('menuOverlay').classList.remove('hidden'); updateUI();
+    };
+    document.getElementById('restartBtn').onclick = () => AdManager.maybeShowInterstitial(() => startGame());
+    document.getElementById('menuBtn').onclick = () => AdManager.maybeShowInterstitial(() => {
+      state.screen = 'menu'; document.getElementById('gameOverOverlay').classList.add('hidden');
+      document.getElementById('menuOverlay').classList.remove('hidden'); updateUI();
+    });
+    document.getElementById('reviveBtn').onclick = () => AdManager.showRewarded('revive_shield', 'Второе дыхание + Щит', () => {
+      state.revived = true; state.coins -= state.runCoins; save();
+      state.screen = 'playing'; state.paused = false; AdManager.inGameplay = true; AdManager.setBanner(false);
+      document.getElementById('gameOverOverlay').classList.add('hidden');
+      document.getElementById('pauseBtn').classList.remove('hidden'); initRun(true);
+    });
+    document.getElementById('doubleCoinsBtn').onclick = () => AdManager.showRewarded('double_coins_x2', `Удвоить монеты (+${state.runCoins})`, () => {
+      state.doubled = true; state.coins += state.runCoins; save();
+      document.getElementById('doubleCoinsBtn').classList.add('hidden');
+      document.getElementById('goCoins').textContent = state.runCoins * 2; updateUI();
+    });
+    document.getElementById('starterWeaponBtn').onclick = () => { if (!state.pendingTriple) AdManager.showRewarded('starter_triple_shot', 'Тройной залп на 14с', () => { state.pendingTriple = true; updateUI(); }); };
+    document.getElementById('starterBombBtn').onclick = () => AdManager.showRewarded('free_emp_bomb', '+1 EMP Бомба', () => { state.bombs++; updateUI(); });
+    document.getElementById('openHangarBtn').onclick = () => { switchTab('ships'); document.getElementById('hangarOverlay').classList.remove('hidden'); };
+    document.getElementById('closeHangarBtn').onclick = () => document.getElementById('hangarOverlay').classList.add('hidden');
+    document.getElementById('tabShips').onclick = () => switchTab('ships');
+    document.getElementById('tabUpgrades').onclick = () => switchTab('upgrades');
+    document.getElementById('tabMissions').onclick = () => switchTab('missions');
+    document.getElementById('appOpenTestBtn').onclick = () => AdManager.showAppOpen();
+    document.getElementById('soundToggle').onclick = (e) => { SFX.enabled = !SFX.enabled; e.target.textContent = `Звук: ${SFX.enabled ? 'ВКЛ' : 'ВЫКЛ'}`; };
+    document.getElementById('toggleFxBtn').onclick = () => { state.ultra3D = !state.ultra3D; updateUI(); };
+    document.getElementById('removeAdsBtn').onclick = (e) => {
+      if (AdManager.isAdsRemoved) return;
+      if (HAS_ANDROID_BRIDGE) { window.AndroidAds.buyRemoveAds?.(); return; }
+      AdManager.isAdsRemoved = true; AdManager.iapRev += 2.99; AdManager.setBanner(false);
+      e.target.textContent = 'Ads Removed ✓'; e.target.disabled = true; updateUI();
+    };
+    document.getElementById('marketSelect').onchange = (e) => { AdManager.market = e.target.value; updateUI(); };
+    document.getElementById('cfgCap').oninput = (e) => { AdManager.capSec = +e.target.value; document.getElementById('cfgCapVal').textContent = `${AdManager.capSec}с`; updateUI(); };
+    document.getElementById('cfgGrace').oninput = (e) => { AdManager.graceRuns = +e.target.value; document.getElementById('cfgGraceVal').textContent = AdManager.graceRuns; updateUI(); };
+
+    // Controls
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = true;
+      if (e.key === ' ') { if (state.screen === 'playing') { e.preventDefault(); triggerEMP(); } else if (state.screen === 'menu') startGame(); }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') input.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') input.right = false;
+    });
+    const setDrag = (cx) => { const r = canvas.getBoundingClientRect(); input.dragX = ((cx - r.left) / r.width) * W; };
+    canvas.addEventListener('pointerdown', e => { if (state.screen === 'playing' && !state.paused) setDrag(e.clientX); });
+    canvas.addEventListener('pointermove', e => { if (state.screen === 'playing' && !state.paused && input.dragX !== null) setDrag(e.clientX); });
+    window.addEventListener('pointerup', () => { input.dragX = null; input.left = false; input.right = false; });
+    ['Left', 'Right'].forEach(dir => {
+      const k = dir.toLowerCase(), el = document.getElementById('touch' + dir);
+      el.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, () => input[k] = false));
+    });
+
+    setInterval(updateUI, 1000);
+    AdManager.setBanner(true);
+    AdManager.log('engine_ready', HAS_ANDROID_BRIDGE ? 'Native Android WebView Bridge' : '3D Web Preview (Mock SDK)', 'good');
+    updateUI();
+    loop();
+  </script>
+</body>
+</html>
