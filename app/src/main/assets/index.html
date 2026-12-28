@@ -30,8 +30,8 @@
     #joystick.active #joyBase { border-color: rgba(190,242,100,0.85); }
   </style>
   <link rel="stylesheet" href="roy.css"/>
+  <link rel="stylesheet" href="operations.css"/>
 </head>
-
 <body class="is-android antialiased">
   <div id="splash"><img alt="" src="seven.webp"><b>ROY 7</b><i></i></div>
   <div id="notice" role="status" hidden></div>
@@ -58,16 +58,17 @@
               <button id="pauseBtn" class="hidden px-2 py-1 rounded bg-white/10 border border-white/15 font-bold cursor-pointer">⏸</button>
             </div>
           </div>
-
           <!-- Canvas Wrapper -->
           <div class="canvas-wrap relative w-full aspect-[4/5] bg-[#0a0f0d] overflow-hidden">
+            <div id="objective" hidden></div>
+            <div id="tools" hidden><button id="powerBtn"></button><button id="mineBtn"></button><button id="laserBtn"></button></div>
+            <div id="perks" hidden></div>
+            <section id="hub" hidden><header><h2 id="hubTitle"></h2><button id="hubClose">✕</button></header><div id="hubContent"></div></section>
             <canvas id="gameCanvas" class="w-full h-full"></canvas>
-
             <!-- Mini Radar -->
             <div id="radarWrap" class="hidden absolute top-2 right-2 w-[78px] h-[78px] rounded-lg border border-emerald-500/40 bg-black/65 overflow-hidden pointer-events-none">
               <canvas id="radarCanvas" width="70" height="70" class="w-full h-full"></canvas>
             </div>
-
             <!-- Boss HP -->
             <div id="bossHud" class="hidden absolute top-2 left-3 right-24 pointer-events-none">
               <div class="flex justify-between text-[10px] font-bold text-lime-300 mb-0.5">
@@ -77,7 +78,6 @@
                 <div id="bossHpFill" class="h-full bg-gradient-to-r from-lime-500 to-amber-400 transition-all" style="width:100%"></div>
               </div>
             </div>
-
             <!-- Virtual Joystick (bottom-left) -->
             <div id="joystick" class="hidden absolute bottom-4 left-4 z-10 select-none" style="padding-bottom: env(safe-area-inset-bottom);">
               <div id="joyBase">
@@ -88,7 +88,6 @@
                 <span class="absolute right-1.5 top-1/2 -translate-y-1/2 text-[10px] text-lime-300/60 pointer-events-none">▶</span>
               </div>
             </div>
-
             <!-- Tactical Gadgets -->
             <div id="gadgetBar" class="hidden absolute bottom-3 right-2.5 flex flex-col gap-2 z-10">
               <button id="btnDash" class="min-w-[74px] px-3 py-2.5 rounded-xl bg-black/80 border-2 border-yellow-400/70 text-yellow-300 text-sm font-extrabold tabular-nums cursor-pointer active:scale-95">⚡ <span id="dashCdTxt">OK</span></button>
@@ -96,42 +95,39 @@
               <button id="btnMedkit" class="min-w-[74px] px-3 py-2.5 rounded-xl bg-black/80 border-2 border-emerald-400/60 text-emerald-300 text-sm font-extrabold tabular-nums cursor-pointer active:scale-95">✚ <span id="cntMedkit">1</span></button>
               <button id="btnTurret" class="min-w-[74px] px-3 py-2.5 rounded-xl bg-black/80 border-2 border-cyan-400/60 text-cyan-300 text-sm font-extrabold tabular-nums cursor-pointer active:scale-95">🔫 <span id="cntTurret">1</span></button>
             </div>
-
             <!-- Non-blocking First-Run Tutorial Toast -->
             <div id="tutorialToast" data-i18n="help" class="hidden absolute top-11 left-3 right-20 px-2.5 py-1.5 rounded-lg bg-black/80 border border-lime-400/50 text-[10px] text-lime-200 font-semibold pointer-events-none z-20">
               🕹 Джойстик слева — движение • стрельба авто • ⚡ рывок • 💣 граната
             </div>
-
             <!-- Wave Banner -->
             <div id="waveBanner" class="hidden z-30 absolute inset-x-0 top-1/3 flex justify-center pointer-events-none z-10 pop-in">
               <div id="waveBannerText" class="px-4 py-2 rounded-xl bg-black/85 border border-lime-400/50 text-lime-300 font-extrabold tracking-widest text-xs shadow-xl text-center"></div>
             </div>
-
             <!-- Menu Overlay -->
             <div id="menuOverlay" class="absolute inset-0 flex flex-col items-center justify-between p-3.5 text-center bg-gradient-to-b from-[#070b09]/75 via-[#070b09]/55 to-[#070b09]/95">
               <div class="w-full flex items-center justify-between text-xs">
                 <div class="px-2.5 py-1 rounded-full bg-black/65 border border-lime-500/30 font-semibold">
-                  <span data-i18n="rank">Ранг</span> <b class="text-lime-400" id="menuRank">1</b> · <span class="text-slate-400" id="menuXpTxt">0/100 XP</span>
+                  <span id="titleRank"></span> <b class="text-lime-400" id="menuRank">1</b> · <span class="text-slate-400" id="menuXpTxt">0/100 XP</span>
                 </div>
-
                 <b class="text-amber-300">$<span id="menuMoney">0</span></b>
               </div>
-              <div class="brand"><h1>ROY <em>7</em></h1><span id="mission"></span></div>
+              <div class="brand"><h1>ROY <em>7</em></h1><span id="mission"></span><p id="plot"></p></div>
               <div class="w-full space-y-2.5 pb-1">
                 <div class="grid grid-cols-3 gap-1.5 text-xs">
                   <button id="modeCampaignBtn" class="py-2.5 rounded-xl bg-white/10 text-slate-200 font-extrabold cursor-pointer" data-i18n="campaign">КАМПАНИЯ</button>
                   <button id="modeSurvivalBtn" class="py-2.5 rounded-xl bg-white/10 text-slate-200 font-bold border border-white/15 cursor-pointer" data-i18n="survival">ВЫЖИВАНИЕ</button>
                   <button id="nightmareBtn" class="py-2.5 rounded-xl bg-rose-950/80 text-rose-300 font-bold border border-rose-500/40 cursor-pointer" data-i18n="night">☠ КОШМАР</button>
                 </div>
-                <div id="sectorPicker" class="grid grid-cols-5 gap-2 text-sm"></div>
-                <button id="playBtn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-lime-500 to-emerald-500 text-slate-950 font-black text-base shadow-[0_0_24px_rgba(132,204,22,0.4)] cursor-pointer active:scale-[0.98]">
+                <button id="mapBtn" data-hub="missions"></button><div id="sectorPicker" class="grid grid-cols-5 gap-2 text-sm"></div>
+                <p id="orders"></p><button id="playBtn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-lime-500 to-emerald-500 text-slate-950 font-black text-base shadow-[0_0_24px_rgba(132,204,22,0.4)] cursor-pointer active:scale-[0.98]">
                   <span data-i18n="play">В БОЙ</span> (<span id="playSectorNum">С1</span>)
                 </button>
               </div>
             </div>
-
             <section id="bonusOverlay" class="panel hidden">
               <h2 data-i18n="bonus"></h2>
+              <button id="chestBtn"></button>
+              <button data-hub="challenges"></button><button data-hub="season"></button>
               <button id="openDailyBtn" data-i18n="dailyTitle"></button>
               <button id="openWheelBtn" data-i18n="wheel"></button>
               <button id="openMedalsBtn" data-i18n="medalsTitle"></button>
@@ -147,8 +143,8 @@
               <button id="gfxBtn"><span data-i18n="gfx"></span><b></b></button>
               <button id="fpsBtn"><span data-i18n="fps"></span><b></b></button>
               <button id="vibrationBtn"><span data-i18n="vibration"></span><b></b></button>
-              <p id="controlHelp" data-i18n="help"></p>
-              <small>ROY 7 · 1.1.0</small>
+              <button id="shakeBtn"></button><p id="controlHelp" data-i18n="help"></p>
+              <small>ROY 7 · 2.0.0</small>
             </section>
             <!-- 7-Day Daily Bonus Modal -->
             <div id="dailyOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
@@ -164,7 +160,6 @@
                 </div>
               </div>
             </div>
-
             <!-- Lucky Wheel Modal -->
             <div id="wheelOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
               <div class="w-full max-w-[290px] bg-[#0e1512] border border-fuchsia-400/40 rounded-2xl p-4 text-center space-y-3 shadow-2xl">
@@ -186,16 +181,14 @@
                 </div>
               </div>
             </div>
-
             <!-- Leaderboard Modal -->
             <div id="leadersOverlay" class="hidden absolute inset-0 z-40 flex flex-col p-4 glass pop-in">
               <div class="flex items-center justify-between pb-2 border-b border-sky-500/25">
                 <h3 class="font-extrabold text-sm text-sky-300" data-i18n="records">🏆 Таблица рекордов</h3>
                 <button id="closeLeadersBtn" class="text-xs px-2.5 py-1 rounded-lg bg-white/10 cursor-pointer">✕</button>
               </div>
-              <div id="leadersList" class="mt-2.5 space-y-2 overflow-y-auto flex-1 text-xs"></div>
+              <div class="choices"><button data-hub="career"></button><button data-hub="codex"></button><button data-hub="history"></button></div><div id="leadersList" class="mt-2.5 space-y-2 overflow-y-auto flex-1 text-xs"></div>
             </div>
-
             <!-- Medals / Achievements Modal -->
             <div id="medalsOverlay" class="hidden absolute inset-0 z-40 flex flex-col p-4 glass pop-in">
               <div class="flex items-center justify-between pb-2 border-b border-cyan-500/25">
@@ -204,7 +197,6 @@
               </div>
               <div id="medalsList" class="mt-2.5 space-y-2 overflow-y-auto flex-1"></div>
             </div>
-
             <!-- Full Shop Overlay (4 Tabs: Weapons | Upgrades | Gear | Skins) -->
             <div id="shopOverlay" class="hidden absolute inset-0 flex flex-col p-3 glass z-40">
               <div class="flex items-center justify-between pb-2 border-b border-emerald-500/25">
@@ -220,13 +212,12 @@
                 <button data-stab="gear" class="py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer" data-i18n="gear">Вещи</button>
                 <button data-stab="skins" class="py-1.5 rounded-lg bg-white/10 text-slate-300 font-semibold cursor-pointer" data-i18n="skins">Скины</button>
               </div>
-              <div id="shopBody" class="mt-2 space-y-2 overflow-y-auto flex-1 pr-0.5"></div>
+              <button class="kitLink" data-hub="kit"></button><div id="shopBody" class="mt-2 space-y-2 overflow-y-auto flex-1 pr-0.5"></div>
               <div class="pt-2 border-t border-white/10 flex gap-2">
                 <button id="shopCrateBtn" class="flex-1 py-2 rounded-lg bg-purple-500 text-white text-xs font-extrabold cursor-pointer" data-i18n="crate">▶ 📦 Сундук</button>
                 <button id="shopPlayBtn" class="flex-1 py-2 rounded-lg bg-lime-500 text-slate-950 text-xs font-extrabold cursor-pointer" data-i18n="play">В БОЙ</button>
               </div>
             </div>
-
             <!-- Pause Overlay -->
             <div id="pauseOverlay" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center p-5 glass pop-in">
               <div class="w-full max-w-[260px] bg-[#0e1512] border border-emerald-500/30 rounded-2xl p-4 text-center space-y-2 shadow-2xl">
@@ -236,7 +227,6 @@
                 <button id="pauseExitBtn" class="w-full py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer" data-i18n="toMenu">В меню</button>
               </div>
             </div>
-
             <!-- Victory Overlay -->
             <div id="victoryOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center glass pop-in z-20">
               <div class="w-full bg-[#0e1512] border border-lime-400/50 rounded-2xl p-4 shadow-2xl space-y-3">
@@ -245,14 +235,13 @@
                   <p class="text-2xl font-black mt-0.5 text-white" id="vicTitle">СЕКТОР 1</p>
                   <p class="text-xs text-slate-300 mt-1">☠ <b id="vicKills">0</b> · <b class="text-amber-400 tabular-nums">$<span id="vicReward">0</span></b></p>
                 </div>
-                <button id="vicDoubleBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 (+$<span id="vicRewardBonus">0</span>)</button>
+                <div id="starsWin"></div><button id="vicDoubleBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 (+$<span id="vicRewardBonus">0</span>)</button>
                 <div class="grid grid-cols-2 gap-2">
                   <button id="vicShopBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-bold cursor-pointer" data-i18n="shop">🛒 Магазин</button>
                   <button id="vicNextBtn" class="py-2 rounded-xl bg-lime-500 text-slate-950 text-xs font-extrabold cursor-pointer" data-i18n="next">Дальше →</button>
                 </div>
               </div>
             </div>
-
             <!-- Game Over Overlay -->
             <div id="gameOverOverlay" class="hidden absolute inset-0 flex flex-col items-center justify-center p-4 text-center glass pop-in z-20">
               <div class="w-full bg-[#0e1512] border border-rose-500/40 rounded-2xl p-4 shadow-2xl space-y-3">
@@ -270,12 +259,10 @@
                   <button id="menuBtn" class="py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer" data-i18n="home">Меню</button>
                   <button id="restartBtn" class="py-2 rounded-xl bg-lime-500 text-slate-950 text-xs font-bold cursor-pointer" data-i18n="retry">Снова</button>
                 </div>
-                <p id="interstitialHint" class="text-[11px] text-slate-400"></p>
+                <div id="statsLoss"></div><p id="interstitialHint" class="text-[11px] text-slate-400"></p>
               </div>
             </div>
-
           </div>
-
           <div class="flex overflow-x-auto border-t border-emerald-500/20 bg-[#0b120f] text-[10px]" id="weaponBar"></div>
           <nav id="bottomNav">
             <button id="homeBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3 21 11V21H15V14H9V21H3Z"/></svg><span data-i18n="home"></span></button>
@@ -288,8 +275,11 @@
       </div>
     </div>
   </div>
-
   <script src="locale.js"></script>
+  <script src="operations.js"></script>
+  <script src="combat.js"></script>
+  <script src="scene.js"></script>
+  <script src="hub.js"></script>
   <script>
     const $ = id => document.getElementById(id);
     let noticeTimeout;
@@ -337,7 +327,6 @@
       screech(){ this.tone(420, 0.45, 'sawtooth', 0.03, 180); },
       reward() { this.tone(523, 0.1, 'triangle', 0.07); setTimeout(() => this.tone(659, 0.1, 'triangle', 0.07), 80); setTimeout(() => this.tone(784, 0.2, 'triangle', 0.08), 160); }
     };
-
     // Dynamic Multi-Mode Sci-Fi Soundtrack (Web Audio API — 100% offline for Android APK)
     // Tracks switch automatically by game mode: menu | campaign | survival | boss
     const BGM = {
@@ -350,7 +339,6 @@
       step: 0,
       currentMode: 'menu',
       forcedMode: null, // optional manual override from header button
-
       // Mode-specific scales, tempos (ms per 16th-ish step) & patterns
       tracks: {
         menu: {
@@ -388,32 +376,27 @@
           arp:  [130.81, 0, 0, 138.59, 0, 0, 130.81, 0, 196.00, 0, 185.00, 0, 138.59, 0, 130.81, 0]
         }
       },
-
       pickMode() {
         if (this.forcedMode) return this.forcedMode;
         if (state.screen !== 'playing') return 'menu';
         if (boss) return 'boss';
         return state.mode === 'survival' ? 'survival' : 'campaign';
       },
-
       start() {
         if (!this.enabled || this.started) return;
         SFX.init();
         if (!SFX.ctx) return;
         const ctx = SFX.ctx;
         this.started = true;
-
         this.master = ctx.createGain();
         this.master.gain.setValueAtTime(0.0, ctx.currentTime);
         this.master.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.8);
         this.master.connect(ctx.destination);
-
         // Pre-generate 0.3s white noise buffer for hats/snares
         const len = Math.floor(ctx.sampleRate * 0.3);
         this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
         const data = this.noiseBuf.getChannelData(0);
         for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-
         // Ambient low drone (stays soft underneath combat tracks)
         this.droneOsc = ctx.createOscillator();
         this.droneOsc.type = 'sawtooth';
@@ -424,10 +407,8 @@
         this.droneGain.gain.value = 0.28;
         this.droneOsc.connect(dFilt); dFilt.connect(this.droneGain); this.droneGain.connect(this.master);
         this.droneOsc.start();
-
         this.scheduleNext();
       },
-
       playKick(t, accent = 1) {
         const ctx = SFX.ctx;
         const o = ctx.createOscillator(), g = ctx.createGain();
@@ -438,7 +419,6 @@
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
         o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.15);
       },
-
       playNoiseHit(t, freq, dur, vol) {
         const ctx = SFX.ctx;
         const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
@@ -448,7 +428,6 @@
         src.connect(filt); filt.connect(g); g.connect(this.master);
         src.start(t); src.stop(t + dur + 0.02);
       },
-
       playSynth(t, freq, type, cutoff, dur, vol) {
         const ctx = SFX.ctx;
         const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -459,7 +438,6 @@
         o.connect(f); f.connect(g); g.connect(this.master);
         o.start(t); o.stop(t + dur + 0.02);
       },
-
       scheduleNext() {
         const mode = this.pickMode();
         if (mode !== this.currentMode) {
@@ -467,16 +445,13 @@
           this.step = 0;
         }
         const tr = this.tracks[mode];
-
         if (this.enabled && SFX.ctx && this.master) {
           const ctx = SFX.ctx, t = ctx.currentTime;
           const ducked = AdManager.activeAd || state.paused;
           this.master.gain.setTargetAtTime(ducked ? 0.02 : tr.vol, t, 0.12);
           this.droneOsc.frequency.setTargetAtTime(tr.droneHz, t, 0.35);
           this.droneGain.gain.setTargetAtTime(tr.droneVol, t, 0.25);
-
           const s = this.step % 16;
-
           if (mode === 'menu') {
             // Sparse eerie sonar ping in empty dark corridors
             if (s === 2 || s === 10) {
@@ -504,13 +479,10 @@
             const bf = tr.bass[s]; if (bf) this.playSynth(t, bf, 'sawtooth', 520, 0.20, 0.34);
             const af = tr.arp[s];  if (af) this.playSynth(t, af, 'sawtooth', 900, 0.16, 0.14);
           }
-
           this.step = (this.step + 1) % 16;
         }
-
         this.timer = setTimeout(() => this.scheduleNext(), tr.stepMs);
       },
-
       cycleTrack() {
         const order = [null, 'campaign', 'survival', 'boss', 'menu'];
         const next = order[(order.indexOf(this.forcedMode) + 1) % order.length];
@@ -519,7 +491,6 @@
         if (!this.started && this.enabled) this.start();
         return next ? this.tracks[next].label : 'Авто';
       },
-
       setEnabled(on) {
         this.enabled = on;
         if (on && !this.started) { this.start(); return; }
@@ -528,7 +499,6 @@
         }
       }
     };
-
     // Native bridge stays dormant until the Android build explicitly enables ads.
     let pendingRew = null, pendingInt = null;
     window.__onAdRewardEarned = () => {
@@ -558,7 +528,6 @@
       }
     };
     window.syncBanner = () => window.AndroidAds?.setBannerVisible(state.screen !== 'playing' && !document.hidden);
-
     // Campaign, armory and rewards
     const WORLD_W = 1080, WORLD_H = 1080; let VW = 440, VH = 550;
     const OUTER_WALLS = [
@@ -567,20 +536,7 @@
       { x: 0, y: 0, w: 26, h: WORLD_H, kind: 'wall' },
       { x: WORLD_W - 26, y: 0, w: 26, h: WORLD_H, kind: 'wall' }
     ];
-    const SECTORS = [
-      { id: 1, name: 'Шлюз', target: 18, bosses: 0, nests: 2, barrels: 5, reward: 150, spawnRate: 44, hpMult: 1.0,
-        walls: [{x:240,y:210,w:190,h:34,kind:'wall'},{x:650,y:210,w:190,h:34,kind:'wall'},{x:240,y:836,w:190,h:34,kind:'wall'},{x:650,y:836,w:190,h:34,kind:'wall'},{x:400,y:400,w:48,h:48,kind:'pillar'},{x:632,y:400,w:48,h:48,kind:'pillar'},{x:400,y:632,w:48,h:48,kind:'pillar'},{x:632,y:632,w:48,h:48,kind:'pillar'}] },
-      { id: 2, name: 'Ангар', target: 28, bosses: 0, nests: 3, barrels: 6, reward: 240, spawnRate: 36, hpMult: 1.2,
-        walls: [{x:180,y:300,w:34,h:460,kind:'wall'},{x:866,y:300,w:34,h:460,kind:'wall'},{x:380,y:260,w:320,h:30,kind:'cover'},{x:380,y:790,w:320,h:30,kind:'cover'},{x:516,y:516,w:48,h:48,kind:'pillar'}] },
-      { id: 3, name: 'Реактор', target: 36, bosses: 1, nests: 3, barrels: 7, reward: 350, spawnRate: 32, hpMult: 1.4,
-        walls: [{x:320,y:320,w:110,h:30,kind:'wall'},{x:650,y:320,w:110,h:30,kind:'wall'},{x:320,y:730,w:110,h:30,kind:'wall'},{x:650,y:730,w:110,h:30,kind:'wall'},{x:320,y:350,w:30,h:110,kind:'wall'},{x:730,y:350,w:30,h:110,kind:'wall'},{x:320,y:620,w:30,h:110,kind:'wall'},{x:730,y:620,w:30,h:110,kind:'wall'}] },
-      { id: 4, name: 'Лаборатория', target: 46, bosses: 1, nests: 4, barrels: 7, reward: 480, spawnRate: 26, hpMult: 1.65,
-        walls: [{x:250,y:200,w:30,h:240,kind:'wall'},{x:525,y:160,w:30,h:220,kind:'wall'},{x:800,y:200,w:30,h:240,kind:'wall'},{x:250,y:640,w:30,h:240,kind:'wall'},{x:525,y:700,w:30,h:220,kind:'wall'},{x:800,y:640,w:30,h:240,kind:'wall'}] },
-      { id: 5, name: 'Гнездо', target: 58, bosses: 2, nests: 5, barrels: 8, reward: 750, spawnRate: 22, hpMult: 1.9,
-        walls: [{x:360,y:360,w:46,h:46,kind:'pillar'},{x:674,y:360,w:46,h:46,kind:'pillar'},{x:360,y:674,w:46,h:46,kind:'pillar'},{x:674,y:674,w:46,h:46,kind:'pillar'},{x:160,y:515,w:90,h:40,kind:'cover'},{x:830,y:515,w:90,h:40,kind:'cover'}] }
-    ];
-    let WALLS = [...OUTER_WALLS, ...SECTORS[0].walls];
-
+    const SECTORS=[]; let WALLS=[...OUTER_WALLS];
     const WEAPONS = [
       { id:'smg',     name:'SMG-9',         short:'1.SMG',  desc:'Базовый автомат',      dmg:16, rate:8,  spread:0.08, pellets:1, spd:12,  color:'#fde047', ammo:Infinity, maxAmmo:Infinity, ammoPrice:0,  price:0,   unlocked:true },
       { id:'shotgun', name:'Дробовик M4',   short:'2.ДРОБ', desc:'6 дробин + отброс',    dmg:18, rate:25, spread:0.36, pellets:6, spd:10.5,color:'#fb923c', ammo:48,       maxAmmo:72,       ammoPrice:30, price:110, unlocked:false },
@@ -627,6 +583,7 @@
       { id:'bar10', name:'Подрывник',   desc:'Взорвать 10 бочек',     stat:'barrelsBlown',target:10,  reward:140 }
     ];
 
+    content();
     const state = {
       screen:'menu', paused:false, ecoGfx:false, mode:'campaign', nightmare:false,
       selectedSector:1, unlockedSector:1, money:120, bestKills:0,
@@ -645,6 +602,7 @@
       lang: ({kk:'kk',ru:'ru',en:'en'})[navigator.language.split('-')[0]] || 'ru',
       vibration:true, sound:true, music:'auto', fps:true, completed:false
     });
+    for(const stat of statKeys)state.stats[stat]??=0;
     const permanent = ['ecoGfx','mode','nightmare','selectedSector','unlockedSector','money','bestKills',
       'rank','xp','skinId','dailyDay','lastDailyDate','wheelDate','tutorialShown','leaders','weaponIdx',
       'claimedMedals','lang','vibration','sound','music','fps','completed','pendingMinigun'];
@@ -654,7 +612,9 @@
         const v = d[k];
         if (Array.isArray(state[k]) ? Array.isArray(v) :
             typeof v === typeof state[k] && (typeof v !== 'number' || Number.isSafeInteger(v) && v>=0)) state[k]=v;
+
       }
+      meta=readMeta(d);
       for (const group of ['upgrades','gear','stats']) {
         for (const k in state[group]) {
           const v = d[group]?.[k];
@@ -668,13 +628,15 @@
       }
       for (const skin of SKINS) if (d.unlockedSkins?.includes(skin.id)) skin.unlocked=true;
     } catch (err) { console.warn('Save unavailable',err); }
+    if(!meta)meta=readMeta({});
+    if(!Object.prototype.hasOwnProperty.call(modes,state.mode))state.mode='campaign';
     if (!LANGS.includes(state.lang)) state.lang='ru';
     if (!['auto','off','campaign','menu','survival','boss'].includes(state.music)) state.music='auto';
     if (!WEAPONS[state.weaponIdx]?.unlocked) state.weaponIdx=0;
     if (!SKINS.some(x=>x.unlocked && x.id===state.skinId)) state.skinId='recruit';
     state.unlockedSector=Math.max(1,Math.min(SECTORS.length,state.unlockedSector));
     state.selectedSector=Math.max(1,Math.min(state.unlockedSector,state.selectedSector));
-    state.dailyDay%=7;
+    state.dailyDay%=30;
     SFX.enabled=state.sound;
     BGM.enabled=state.music!=='off';
     BGM.forcedMode=['auto','off'].includes(state.music)?null:state.music;
@@ -682,7 +644,7 @@
     function save() {
       clearTimeout(saveTimer);
       saveTimer=null;
-      const data={upgrades:state.upgrades,gear:state.gear,stats:state.stats,ammo:{},
+      const data={roy2:meta,upgrades:state.upgrades,gear:state.gear,stats:state.stats,ammo:{},
         unlockedWeapons:WEAPONS.filter(w=>w.unlocked && !(w.id==='minigun' && temporaryMinigun)).map(w=>w.id),
         unlockedSkins:SKINS.filter(s=>s.unlocked).map(s=>s.id)};
       for (const k of permanent) data[k]=state[k];
@@ -692,7 +654,6 @@
     }
     function queueSave() { if (!saveTimer) saveTimer=setTimeout(save,400); }
     function todayLocal() { const d=new Date(); return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'); }
-
     // Canvas & Floor
     const canvas = document.getElementById('gameCanvas'), ctx = canvas.getContext('2d');
     if (!ctx.roundRect) ctx.roundRect = (x,y,w,h) => ctx.rect(x,y,w,h);
@@ -711,10 +672,8 @@
     window.addEventListener('orientationchange', () => setTimeout(syncCanvasSize, 120));
     const floorCanvas = document.createElement('canvas'); floorCanvas.width = WORLD_W; floorCanvas.height = WORLD_H;
     const fctx = floorCanvas.getContext('2d');
-
     const SPAWNS = [{x:90,y:90},{x:540,y:80},{x:990,y:90},{x:85,y:540},{x:995,y:540},{x:90,y:990},{x:540,y:1000},{x:990,y:990}];
     const BEACONS = [{x:120,y:120,color:'#ef4444',phase:0},{x:960,y:120,color:'#f59e0b',phase:2.1},{x:120,y:960,color:'#f59e0b',phase:1},{x:960,y:960,color:'#ef4444',phase:3.4},{x:540,y:540,color:'#22c55e',phase:0.5}];
-
     const SECTOR_THEMES = [
       { base:'#1b201e', a:'#1f2523', b:'#191f1d', tint:'rgba(0,0,0,0)',        dark:0.32, fog:'#020604' }, // С1 Шлюз: холодная сталь
       { base:'#201f16', a:'#242219', b:'#1c1b14', tint:'rgba(120,80,10,0.08)', dark:0.48, fog:'#060502' }, // С2 Ангар: пыль и ржавчина
@@ -724,11 +683,11 @@
     ];
     function fearLevel() {
       // 0.0 (С1 старт) -> 1.0 (С5 Гнездо или глубокое Выживание)
-      if (state.mode === 'campaign') return Math.min(1, (state.selectedSector - 1) / 4);
+      if(state.mode==='campaign') return Math.min(1,(state.selectedSector-1)/49);
       return Math.min(1, state.kills / 120);
     }
     function rankScale() {
-      const r = Math.max(0, state.rank - 1);
+      const r=Math.min(10,Math.max(0,state.rank-1));
       return {
         hp:    (1 + r * 0.11) * (state.nightmare ? 1.8 : 1), // +11% HP врагов за каждый ранг
         spd:   (1 + Math.min(0.75, r * 0.045)) * (state.nightmare ? 1.2 : 1), // +4.5% скорости
@@ -736,11 +695,10 @@
         money: 1 + r * 0.07  // +7% награды чтобы честно окупать сложность
       };
     }
-
     function buildFloor() {
       const sec = SECTORS[state.selectedSector - 1];
-      const th = SECTOR_THEMES[Math.min(SECTOR_THEMES.length - 1, state.selectedSector - 1)];
-      WALLS = [...OUTER_WALLS, ...sec.walls];
+      const region=run?.region??spec().region; const th={...SECTOR_THEMES[region%5],a:regions[region][3],b:'#121b1d'};
+      WALLS = [...OUTER_WALLS,...makeRoom()];
       fctx.fillStyle = th.base; fctx.fillRect(0, 0, WORLD_W, WORLD_H);
       const tile = 60;
       for (let y = 0; y < WORLD_H; y += tile) for (let x = 0; x < WORLD_W; x += tile) {
@@ -753,7 +711,7 @@
         fctx.save();
         fctx.strokeStyle = state.selectedSector >= 5 ? 'rgba(220,38,38,0.16)' : 'rgba(132,204,22,0.10)';
         fctx.lineWidth = 2;
-        for (let i = 0; i < state.selectedSector * 5; i++) {
+        for (let i = 0; i < Math.min(30,state.selectedSector * 5); i++) {
           const sx = Math.random() * WORLD_W, sy = Math.random() * WORLD_H;
           fctx.beginPath(); fctx.moveTo(sx, sy);
           fctx.quadraticCurveTo(sx + (Math.random()-0.5)*140, sy + (Math.random()-0.5)*140, sx + (Math.random()-0.5)*220, sy + (Math.random()-0.5)*220);
@@ -764,10 +722,10 @@
       fctx.save(); fctx.strokeStyle = state.selectedSector >= 3 ? 'rgba(239,68,68,0.28)' : 'rgba(234,179,8,0.24)'; fctx.lineWidth = 4;
       fctx.beginPath(); fctx.arc(WORLD_W/2, WORLD_H/2, 72, 0, Math.PI*2); fctx.stroke();
       fctx.fillStyle = state.selectedSector >= 3 ? 'rgba(248,113,113,0.18)' : 'rgba(234,179,8,0.14)'; fctx.font = '900 20px sans-serif'; fctx.textAlign = 'center'; fctx.textBaseline = 'middle';
-      if (state.screen==='playing') fctx.fillText(missionName(), WORLD_W/2, WORLD_H/2);
       fctx.restore();
       fctx.fillStyle = 'rgba(0,0,0,0.45)';
-      WALLS.forEach(w => { if (w.x > 0 && w.y > 0 && w.x+w.w < WORLD_W && w.y+w.h < WORLD_H) fctx.fillRect(w.x+8, w.y+10, w.w, w.h); });
+      drawRoom();
+      WALLS.forEach(w => { if (w.kind==='pillar') fctx.fillRect(w.x+8, w.y+10, w.w, w.h); });
     }
     function splatter(x, y, color, cnt = 6, big = false) {
       fctx.save(); fctx.fillStyle = color;
@@ -799,18 +757,15 @@
       for (let i = 1; i < steps; i++) { const t = i/steps; if (inWall(x1+(x2-x1)*t, y1+(y2-y1)*t)) return false; }
       return true;
     }
-
     let player, cam, bot, bullets, acidOrbs, spiders, crates, barrels, nests, pickups, shells, particles, rings, rails, turrets, boss, shake, muzzleFlash, recoil, flashLight, hitBlood, dashCd, blackoutTimer, swarmTimer, eventCd, hbTimer, screechCd, spawnCd, stageKills, stageTarget, bossesLeft, time;
     let fpsFrames = 0, fpsLast = performance.now();
     const keys = {}, pointer = { active: false, sx: VW/2, sy: VH/2 };
     const joy = { active: false, id: null, x: 0, y: 0 };
-
-    const maxHpCalc = () => 100 + (state.upgrades.armor - 1) * 25;
+    const maxHpCalc = () => 100+18*meta.plate + (state.upgrades.armor - 1) * 25;
     const dmgMultCalc = () => (1 + (state.upgrades.damage - 1) * 0.15) * (1 + (state.rank - 1) * 0.03);
     const spdCalc = () => 3.55 * (1 + (state.upgrades.speed - 1) * 0.08);
     const rangeCalc = () => 340 + (state.upgrades.radar - 1) * 45;
     const currentSkin = () => SKINS.find(s => s.id === state.skinId) || SKINS[0];
-
     let previousLeaders=[];
     function recordLeader() {
       previousLeaders=state.leaders;
@@ -818,12 +773,11 @@
         kills: state.kills,
         sector: state.selectedSector,
         rank: state.rank,
-        mode: state.nightmare?'night':state.mode,
+        mode: state.mode, hard: state.nightmare,
         date: new Date().toLocaleDateString('ru-RU')
       };
       state.leaders = [...(state.leaders || []), entry].sort((a, b) => b.kills - a.kills).slice(0, 5);
     }
-
     function addXp(amount) {
       state.xp += amount; queueSave();
       const need = state.rank * 100;
@@ -838,12 +792,13 @@
     }
     function explodeAt(x, y, radius, dmg) {
       SFX.boom(); vibrate(45); shake = Math.max(shake, 16); flashLight = { x, y, life: 1 };
+      for(const w of [...WALLS])if(Math.hypot(w.x+w.w/2-x,w.y+w.h/2-y)<radius+24)damageWall(w,dmg);
       rings.push({ x, y, r: 10, maxR: radius, life: 1, color: '#fb923c' });
       burst(x, y, '#f97316', 24); splatter(x, y, '#09090b', 6, true);
       spiders.forEach(s => { if (Math.hypot(s.x-x, s.y-y) < radius) s.hp -= dmg; });
       if (boss && Math.hypot(boss.x-x, boss.y-y) < radius+15) boss.hp -= dmg;
       nests.forEach(n => { if (Math.hypot(n.x-x, n.y-y) < radius) n.hp -= dmg; });
-      barrels.forEach(b => { if (!b.dead && Math.hypot(b.x-x, b.y-y) < radius) { b.dead = true; state.stats.barrelsBlown++; const id=runId; setTimeout(() => { if(id===runId && state.screen==='playing') explodeAt(b.x,b.y,135,160); },90); } });
+      barrels.forEach(b => { if (!b.dead && Math.hypot(b.x-x, b.y-y) < radius) { b.dead = true; state.stats.barrelsBlown++; run.fuses.push({x:b.x,y:b.y,tick:run.ticks+5}); } });
     }
     function showBanner(t) {
       clearTimeout(showBanner.timeout);
@@ -851,41 +806,7 @@
       document.getElementById('waveBannerText').textContent = t;
       el.classList.remove('hidden'); showBanner.timeout=setTimeout(() => el.classList.add('hidden'), 1450);
     }
-
-    function spawnWorldProps() {
-      const sec = SECTORS[state.selectedSector - 1];
-      crates = [{x:310,y:310,hp:30,kind:'ammo'},{x:760,y:310,hp:30,kind:'med'},{x:310,y:760,hp:30,kind:'med'},{x:760,y:760,hp:30,kind:'ammo'}];
-      barrels = [];
-      const bSpots = [{x:480,y:250},{x:600,y:820},{x:280,y:540},{x:800,y:540},{x:460,y:480},{x:620,y:600},{x:160,y:250},{x:920,y:820}];
-      for (let i = 0; i < sec.barrels && i < bSpots.length; i++) if (!inWall(bSpots[i].x, bSpots[i].y)) barrels.push({ ...bSpots[i], hp: 22, dead: false });
-      nests = [];
-      const nSpots = [{x:130,y:150},{x:940,y:150},{x:130,y:920},{x:940,y:920},{x:540,y:150}];
-      for (let i = 0; i < sec.nests && i < nSpots.length; i++) nests.push({ ...nSpots[i], hp: 160 * sec.hpMult, maxHp: 160 * sec.hpMult, cd: 160, pulse: Math.random()*6 });
-    }
-
-    function spawnSpider(ox, oy) {
-      const sp = ox !== undefined ? {x:ox, y:oy} : SPAWNS[Math.floor(Math.random()*SPAWNS.length)];
-      const r = Math.random(), rs = rankScale();
-      const baseSc = state.mode === 'campaign' ? SECTORS[state.selectedSector-1].hpMult : (1 + state.wave * 0.18);
-      const sc = baseSc * rs.hp;
-      const x = sp.x + (Math.random()-0.5)*30, y = sp.y + (Math.random()-0.5)*30;
-      const kChance = Math.min(0.32, 0.16 + fearLevel() * 0.16);
-      if (r < 0.48 - kChance * 0.4) spiders.push({ type:'crawler', x, y, r:12, spd:1.75*rs.spd, hp:30*sc, body:'#1f2937', leg:'#4ade80', eye:'#fef08a', slime:'#4ade80', dmg:Math.round(8*rs.dmg), money:Math.round(7*rs.money), xp:8, phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
-      else if (r < 0.48 + kChance * 0.6) spiders.push({ type:'kamikaze', x, y, r:12, spd:2.55*rs.spd, hp:22*sc, body:'#7c2d12', leg:'#fb923c', eye:'#fef08a', slime:'#f97316', dmg:Math.round(16*rs.dmg), money:Math.round(12*rs.money), xp:14, phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
-      else if (r < 0.86) spiders.push({ type:'hunter', x, y, r:17, spd:1.25*rs.spd, hp:80*sc, body:'#450a0a', leg:'#f87171', eye:'#fde047', slime:'#dc2626', dmg:Math.round(14*rs.dmg), money:Math.round(13*rs.money), xp:18, phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
-      else spiders.push({ type:'spitter', x, y, r:14, spd:1.3*rs.spd, hp:48*sc, body:'#1a2e05', leg:'#a3e635', eye:'#ecfccb', slime:'#84cc16', dmg:Math.round(10*rs.dmg), money:Math.round(10*rs.money), xp:14, fireCd:Math.max(40, Math.round(65/rs.spd)), phase:Math.random()*6, angle:0, steer:Math.random()<0.5?1:-1 });
-    }
-
-    function spawnBoss() {
-      const rs = rankScale();
-      const sc = (state.mode === 'campaign' ? SECTORS[state.selectedSector-1].hpMult : 1.5) * rs.hp;
-      const hp = Math.round(580 * sc), sp = SPAWNS[1];
-      boss = { x:sp.x, y:sp.y, r:30, spd:1.15*rs.spd, hp, maxHp:hp, fireCd:Math.max(32, Math.round(50/rs.spd)), phase:0, angle:0, name:t('boss')+' · '+state.rank };
-      document.getElementById('bossName').textContent = boss.name;
-      document.getElementById('bossHud').classList.remove('hidden');
-      showBanner(`⚠ ${boss.name}`);
-    }
-
+    function spawnWorldProps(){setupProps();}
     let temporaryMinigun=false;
     function clearTrial() {
       if (!temporaryMinigun) return;
@@ -904,28 +825,25 @@
     }
     function initRun(revive = false) {
       if (!revive) {
-        buildFloor(); spawnWorldProps();
-        const sec = SECTORS[state.selectedSector-1];
         nextBossAt = 28; runId++;
         state.wave = 1; state.kills = 0; state.runMoney = 0; state.revived = false; state.doubled = false;
         bullets = []; acidOrbs = []; spiders = []; pickups = []; shells = []; particles = []; rings = []; rails = []; turrets = [];
         boss = null; shake = 0; muzzleFlash = 0; recoil = 0; flashLight = null; hitBlood = 0;
         dashCd = 0; blackoutTimer = 0; swarmTimer = 0; eventCd = 780; hbTimer = 0; screechCd = 420;
         spawnCd = 20; stageKills = 0; time = 0;
-        stageTarget = state.mode === 'campaign' ? sec.target : 9999;
-        bossesLeft = state.mode === 'campaign' ? sec.bosses : 0;
         if (state.pendingMinigun) { temporaryMinigun=!WEAPONS[3].unlocked; WEAPONS[3].unlocked = true; WEAPONS[3].ammo = Math.max(280,WEAPONS[3].ammo); state.weaponIdx = 3; state.pendingMinigun = false; }
         const mhp = maxHpCalc();
-        player = { x:WORLD_W/2, y:state.selectedSector===2?480:WORLD_H/2, r:12, angle:-Math.PI/2, walkPhase:0, moving:false, hp:mhp, maxHp:mhp, fireCd:0, invuln:55 };
+        player = { x:WORLD_W/2, y:WORLD_H/2, r:12, angle:-Math.PI/2, walkPhase:0, moving:false, hp:mhp, maxHp:mhp, fireCd:0, invuln:55 };
+        newRun(); buildFloor(); spawnWorldProps();
         bot = { x:player.x-36, y:player.y-20, angle:0, fireCd:0, healCd:180 };
         cam = { x:player.x-VW/2, y:player.y-VH/2 };
       } else {
         player.hp = player.maxHp; player.invuln = 150; acidOrbs = []; hitBlood = 0;
         explodeAt(player.x, player.y, 140, 120);
+        $('tools').hidden=false;$('objective').hidden=false;if(boss)$('bossHud').classList.remove('hidden');
       }
       renderWeaponBar(); updateHUD();
     }
-
     function startGame() {
       SFX.init(); state.screen = 'playing'; state.paused = false;
       $('notice').hidden=true;
@@ -940,62 +858,67 @@
         const tt = document.getElementById('tutorialToast'); tt.classList.remove('hidden');
         setTimeout(() => tt.classList.add('hidden'), 6500);
       }
-      showBanner((state.nightmare?t('night')+' · ':'')+missionName());
+      showBanner((state.nightmare?t('night')+' · ':'')+missionName()+' · '+tr(tasks[run.op]));
       $('dashCdTxt').textContent='OK';
     }
-
     function useDash() {
-      if (state.screen !== 'playing' || state.paused || dashCd > 0) return;
+      if (state.screen !== 'playing' || state.paused || run.choice || dashCd > 0) return;
       dashCd = 165; player.invuln = 26; SFX.dash(); vibrate(20);
       const a = player.angle;
       burst(player.x, player.y, '#facc15', 8);
       for (let i = 0; i < 6; i++) { player.x += Math.cos(a) * 14; player.y += Math.sin(a) * 14; collideWalls(player, player.r); }
       rings.push({ x: player.x, y: player.y, r: 6, maxR: 34, life: 1, color: '#facc15' });
     }
-    function useGrenade() { if (state.screen!=='playing'||state.paused||state.gear.grenades<=0) return; state.gear.grenades--; save(); explodeAt(player.x+Math.cos(player.angle)*75, player.y+Math.sin(player.angle)*75, 155, 165*dmgMultCalc()); updateHUD(); }
-    function useMedkit()  { if (state.screen!=='playing'||state.paused||state.gear.medkits<=0||player.hp>=player.maxHp) return; state.gear.medkits--; save(); SFX.pickup(); player.hp=Math.min(player.maxHp, player.hp+55+(state.upgrades.med-1)*15); rings.push({x:player.x,y:player.y,r:8,maxR:48,life:1,color:'#34d399'}); updateHUD(); }
-    function useTurret()  { if (state.screen!=='playing'||state.paused||state.gear.turrets<=0) return; state.gear.turrets--; save(); SFX.pickup(); turrets.push({x:player.x,y:player.y,angle:player.angle,fireCd:0,life:60*25}); updateHUD(); }
-
+    function useGrenade() { if (state.screen!=='playing'||state.paused||run.choice||state.gear.grenades<=0) return; state.gear.grenades--; save(); explodeAt(player.x+Math.cos(player.angle)*75, player.y+Math.sin(player.angle)*75, 155, 165*dmgMultCalc()); updateHUD(); }
+    function useMedkit()  { if (state.screen!=='playing'||state.paused||run.choice||state.gear.medkits<=0||player.hp>=player.maxHp) return; state.gear.medkits--; save(); SFX.pickup(); player.hp=Math.min(player.maxHp, player.hp+55+(state.upgrades.med-1)*15); rings.push({x:player.x,y:player.y,r:8,maxR:48,life:1,color:'#34d399'}); updateHUD(); }
+    function useTurret()  { if (state.screen!=='playing'||state.paused||run.choice||state.gear.turrets<=0) return; state.gear.turrets--; save(); SFX.pickup(); turrets.push({x:player.x,y:player.y,angle:player.angle,fireCd:0,life:60*25}); updateHUD(); }
     function winSector() {
       if (state.screen!=='playing') return;
       state.screen='victory'; finalizeRun(); window.syncBanner();
-      const final = state.selectedSector===SECTORS.length;
+      finishReport(true); const final=state.mode==='campaign'&&state.selectedSector===50;
       if(final) state.completed=true;
       document.querySelector('#victoryOverlay [data-i18n="cleared"]').textContent=t(final?'win':'cleared');
-      $('vicNextBtn').textContent=t(final?'toMenu':'next');
+      $('vicNextBtn').textContent=t((final||state.mode!=='campaign')?'toMenu':'next');
       ['bossHud','pauseBtn','radarWrap','gadgetBar','joystick'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      const sec = SECTORS[state.selectedSector-1], total = Math.round((sec.reward + state.runMoney) * (state.nightmare ? 2 : 1));
+      const sec = SECTORS[state.selectedSector-1], total = Math.round(((state.mode==='campaign'?sec.reward:200) + state.runMoney) * (state.nightmare ? 2 : 1));
       state.money += total; state.lastVicReward = total;
       if (state.kills > state.bestKills) state.bestKills = state.kills;
-      if (state.selectedSector >= state.unlockedSector && state.unlockedSector < SECTORS.length) state.unlockedSector++;
+      if (state.mode==='campaign' && state.selectedSector >= state.unlockedSector && state.unlockedSector < SECTORS.length) state.unlockedSector++;
       recordLeader(); save();
       document.getElementById('vicTitle').textContent = missionName();
       document.getElementById('vicKills').textContent = state.kills;
       document.getElementById('vicReward').textContent = total;
       document.getElementById('vicRewardBonus').textContent = total;
+      if(state.mode==='campaign'&&!final){
+        const next=state.selectedSector+1,info=document.createElement('p');
+        info.className='nextBrief';
+        info.textContent='S'+next+' · '+tr(tasks[operations[(next-1)%5]])+' · '+briefing(next);
+        $('starsWin').append(info);
+      }
       document.getElementById('vicDoubleBtn').classList.remove('hidden');
       document.getElementById('victoryOverlay').classList.remove('hidden');
       SFX.reward(); updateHUD(); renderSectorPicker();
     }
-
     function hurtPlayer(dmg) {
       if (state.screen!=='playing'||player.invuln > 0) return;
+      if(run.shield>0){run.shield--;player.invuln=40;circle(player,55,'#a3ff5b');return;}
+      dmg=Math.ceil(dmg*(1-.05*meta.helmet));run.taken+=dmg;
       player.hp -= dmg; player.invuln = 30; shake = 9; hitBlood = 0.85; SFX.hurt(); vibrate(35);
       splatter(player.x, player.y, '#991b1b', 4, false); updateHUD();
       if (player.hp <= 0) {
         state.screen='gameover'; window.syncBanner(); if(state.revived) finalizeRun();
+        finishReport(false);
         ['bossHud','pauseBtn','pauseOverlay','radarWrap','gadgetBar','joystick'].forEach(id => document.getElementById(id).classList.add('hidden'));
         if (state.kills > state.bestKills) state.bestKills = state.kills;
         state.deathReward=state.runMoney*(state.nightmare?2:1); state.money+=state.deathReward; recordLeader(); save();
         document.getElementById('goKills').textContent = state.kills;
         $('goMoney').textContent=state.deathReward;
         $('goMoneyX2').textContent=state.deathReward*2;
-        document.getElementById('reviveBtn').classList.toggle('hidden', state.revived);
+        document.getElementById('reviveBtn').classList.toggle('hidden', state.revived || run.failed);
         document.getElementById('doubleMoneyBtn').classList.toggle('hidden', state.doubled || state.runMoney <= 0);
         document.getElementById('gameOverOverlay').classList.remove('hidden'); updateHUD();
       }
     }
-
     function update() {
       time += 0.04;
       if (shake > 0) shake *= 0.84;
@@ -1004,13 +927,14 @@
       if (hitBlood > 0) hitBlood = Math.max(0, hitBlood - 0.025);
       if (flashLight) { flashLight.life -= 0.08; if (flashLight.life <= 0) flashLight = null; }
       if (state.screen !== 'playing' || state.paused || AdManager.activeAd) return;
-
+      if(run.choice)return;
+      if(run.intro>0){run.intro--;return;}
+      if(run.slow>0&&--run.slow%3)return;
       if (dashCd > 0) { dashCd--; document.getElementById('dashCdTxt').textContent = dashCd > 0 ? `${Math.ceil(dashCd/60)}` : 'OK'; }
       if (blackoutTimer > 0) blackoutTimer--;
       if (swarmTimer > 0) swarmTimer--;
-
       // Random Mini-Events (Blackout or Swarm Rush x2 $)
-      if (--eventCd <= 0) {
+      if (!run.exit && !['hunt','last','swarm'].includes(run.op) && --eventCd <= 0) {
         eventCd = 950 + Math.floor(Math.random() * 450);
         if (Math.random() < 0.5) {
           blackoutTimer = 60 * 11;
@@ -1022,7 +946,6 @@
           for (let i = 0; i < 4; i++) spawnSpider();
         }
       }
-
       // Low-HP Heartbeat & eerie distant screech
       if (player.hp / player.maxHp < 0.35 && --hbTimer <= 0) {
         hbTimer = 46; SFX.heartbeat();
@@ -1031,12 +954,11 @@
         screechCd = 540 + Math.floor(Math.random() * 380);
         SFX.screech();
       }
-
       // Soldier move (WASD or tethered to hand/pointer)
       let vx = 0, vy = 0;
       if (keys['KeyW']||keys['ArrowUp']) vy -= 1; if (keys['KeyS']||keys['ArrowDown']) vy += 1;
       if (keys['KeyA']||keys['ArrowLeft']) vx -= 1; if (keys['KeyD']||keys['ArrowRight']) vx += 1;
-      const spd = spdCalc();
+      const spd = spdCalc()*(run.ice>0?.5:1);
       const joyMag = Math.hypot(joy.x, joy.y);
       if (vx||vy) { const l = Math.hypot(vx,vy); player.x += (vx/l)*spd; player.y += (vy/l)*spd; player.moving = true; }
       else if (joy.active && joyMag > 0.12) {
@@ -1052,60 +974,9 @@
       if (player.invuln > 0) player.invuln--;
       cam.x += (Math.max(0, Math.min(WORLD_W-VW, player.x-VW/2)) - cam.x) * 0.14;
       cam.y += (Math.max(0, Math.min(WORLD_H-VH, player.y-VH/2)) - cam.y) * 0.14;
-
-      // Auto-aim LOS (targets spiders, boss, or nests!)
-      const maxR = rangeCalc(), pool = [...(boss?[boss]:[]), ...spiders, ...nests];
-      let target = null, bestD = Infinity;
-      for (const s of pool) {
-        const d = Math.hypot(s.x-player.x, s.y-player.y);
-        if (d < maxR && d < bestD && hasLOS(player.x, player.y, s.x, s.y)) { bestD = d; target = s; }
-      }
-      if (target) {
-        let diff = Math.atan2(target.y-player.y, target.x-player.x) - player.angle;
-        while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
-        player.angle += diff * 0.28;
-      } else if (player.moving && joy.active && Math.hypot(joy.x, joy.y) > 0.12) player.angle = Math.atan2(joy.y, joy.x);
-      else if (player.moving && pointer.active) player.angle = Math.atan2((pointer.sy+cam.y)-player.y, (pointer.sx+cam.x)-player.x);
-
-      // Auto-fire (including Railgun instant piercing beam!)
-      const w = WEAPONS[state.weaponIdx], dm = dmgMultCalc();
-      if (player.fireCd > 0) player.fireCd--;
-      if (target && player.fireCd <= 0) {
-        if (w.ammo <= 0) { state.weaponIdx = 0; renderWeaponBar(); }
-        else {
-          player.fireCd = w.rate; if (w.ammo !== Infinity) { w.ammo--; queueSave();
-            const counter = document.querySelector('[data-w="'+state.weaponIdx+'"] div:last-child');
-            if (counter) counter.textContent=w.ammo; }
-          muzzleFlash = 3; recoil = w.id === 'shotgun' || w.rail ? 6 : 2.5;
-          if (w.rail) {
-            SFX.railgun(); shake = Math.max(shake, 8);
-            const ex = player.x + Math.cos(player.angle) * 420;
-            const ey = player.y + Math.sin(player.angle) * 420;
-            rails.push({ x1: player.x, y1: player.y, x2: ex, y2: ey, life: 1 });
-            // Hit everything along beam line!
-            const lx = ex - player.x, ly = ey - player.y, l2 = lx*lx + ly*ly;
-            const hitCheck = (ent) => {
-              const t = Math.max(0, Math.min(1, ((ent.x - player.x)*lx + (ent.y - player.y)*ly) / l2));
-              const px = player.x + t*lx, py = player.y + t*ly;
-              return Math.hypot(ent.x - px, ent.y - py) < (ent.r || 16) + 10;
-            };
-            spiders.forEach(s => { if (hitCheck(s)) s.hp -= w.dmg * dm; });
-            nests.forEach(n => { if (hitCheck(n)) n.hp -= w.dmg * dm; });
-            if (boss && hitCheck(boss)) boss.hp -= w.dmg * dm;
-            barrels.forEach(b => { if (!b.dead && hitCheck(b)) { b.dead = true; state.stats.barrelsBlown++; explodeAt(b.x, b.y, 135, 165); } });
-          } else {
-            SFX.shoot(w.id);
-            for (let i = 0; i < w.pellets; i++) {
-              const a = player.angle + (Math.random()-0.5)*w.spread;
-              bullets.push({ x:player.x+Math.cos(player.angle)*20, y:player.y+Math.sin(player.angle)*20, vx:Math.cos(a)*w.spd, vy:Math.sin(a)*w.spd, dmg:w.dmg*dm, color:w.color, pierce:!!w.pierce, flame:!!w.flame, life:w.flame?22:42 });
-            }
-            if (!w.pierce && !w.flame) shells.push({ x:player.x, y:player.y, vx:Math.cos(player.angle+1.5)*2.2, vy:Math.sin(player.angle+1.5)*2.2, life:1 });
-          }
-        }
-      }
+      const dm=run.exit?1:fireControl();
       rails.forEach(r => r.life -= 0.08);
       rails = rails.filter(r => r.life > 0);
-
       // Allied Medic Bot AI (shoots small spiders & heals player!)
       if (state.upgrades.bot > 0 && bot) {
         bot.angle += 0.04;
@@ -1124,7 +995,6 @@
           }
         }
       }
-
       // Turrets
       turrets.forEach(tr => {
         tr.life--;
@@ -1132,94 +1002,11 @@
         if (t) { tr.angle = Math.atan2(t.y-tr.y, t.x-tr.x); if (--tr.fireCd <= 0) { tr.fireCd = 8; bullets.push({x:tr.x,y:tr.y,vx:Math.cos(tr.angle)*12,vy:Math.sin(tr.angle)*12,dmg:18*dm,color:'#22d3ee',life:36}); } }
       });
       turrets = turrets.filter(tr => tr.life > 0);
-
-      // Spawning & Victory
-      const sMult = swarmTimer > 0 ? 0.5 : 1;
-      if (state.mode === 'campaign') {
-        const sec = SECTORS[state.selectedSector-1];
-        if (stageKills + spiders.length < stageTarget && --spawnCd <= 0) { spawnSpider(); spawnCd = Math.round(sec.spawnRate * sMult); }
-        if (stageKills >= stageTarget && spiders.length === 0 && !boss) {
-          if (bossesLeft > 0) { bossesLeft--; spawnBoss(); } else { winSector(); return; }
-        }
-      } else {
-        if (--spawnCd <= 0 && spiders.length < 24) { spawnSpider(); spawnCd = Math.round(Math.max(14, 44 - state.wave*3) * sMult); }
-        const wave=1+Math.floor(state.kills/14);
-        if (wave!==state.wave) { state.wave=wave; showBanner(t('wave')+' '+wave); updateHUD(); }
-        if (state.kills>=nextBossAt && !boss) { nextBossAt+=28; spawnBoss(); }
-      }
-
-      // Nests spawn extra spiders periodically
-      nests.forEach(n => {
-        n.pulse += 0.08;
-        if (--n.cd <= 0 && spiders.length < 24) { n.cd = 220; spawnSpider(n.x, n.y); }
-      });
-
-      // Bullets vs Walls, Crates, Barrels, Nests
-      bullets.forEach(b => {
-        b.x += b.vx; b.y += b.vy; b.life--;
-        if (inWall(b.x, b.y)) { b.life = 0; burst(b.x, b.y, b.color, 2); }
-        crates.forEach(c => { if (c.hp>0 && Math.abs(b.x-c.x)<15 && Math.abs(b.y-c.y)<15) { c.hp-=b.dmg; if(!b.pierce)b.life=0; SFX.crate(); if(c.hp<=0){burst(c.x,c.y,'#b45309',8);pickups.push({x:c.x,y:c.y,type:c.kind,life:900});} } });
-        barrels.forEach(br => { if (!br.dead && Math.hypot(b.x-br.x, b.y-br.y)<15) { br.hp-=b.dmg; if(!b.pierce)b.life=0; if(br.hp<=0){br.dead=true; state.stats.barrelsBlown++; explodeAt(br.x, br.y, 135, 165);} } });
-        nests.forEach(n => { if (n.hp>0 && Math.hypot(b.x-n.x, b.y-n.y)<20) { n.hp-=b.dmg; if(!b.pierce)b.life=0; splatter(n.x, n.y, '#a3e635', 2, false);  } });
-      });
-      crates = crates.filter(c => c.hp > 0);
-      barrels = barrels.filter(br => !br.dead);
-      nests = nests.filter(n => {
-        if (n.hp>0) return true;
-        state.stats.nestsBroken++; state.runMoney+=45; addXp(35);
-        burst(n.x,n.y,'#84cc16',16); SFX.boom(); updateHUD(); return false;
-      });
-      bullets = bullets.filter(b => b.life > 0);
-
-      acidOrbs.forEach(o => { o.x+=o.vx; o.y+=o.vy; if(inWall(o.x,o.y)) o.hit=true; else if(Math.hypot(o.x-player.x,o.y-player.y)<player.r+5){o.hit=true; hurtPlayer(Math.round(12*rankScale().dmg));} });
-      acidOrbs = acidOrbs.filter(o => !o.hit && o.x>0 && o.x<WORLD_W && o.y>0 && o.y<WORLD_H);
-
-      if (state.screen!=='playing') return;
-      // Spiders AI
-      spiders.forEach(s => {
-        if (state.screen!=='playing') return;
-        const ang = Math.atan2(player.y-s.y, player.x-s.x), d = Math.hypot(player.x-s.x, player.y-s.y);
-        s.phase += 0.22 * s.spd;
-        if (s.type === 'spitter' && d < 200 && hasLOS(s.x, s.y, player.x, player.y)) {
-          s.angle = ang; if (--s.fireCd <= 0) { s.fireCd = 85; acidOrbs.push({x:s.x,y:s.y,vx:Math.cos(ang)*3.5,vy:Math.sin(ang)*3.5}); }
-        } else {
-          const px = s.x, py = s.y; s.x += Math.cos(ang)*s.spd; s.y += Math.sin(ang)*s.spd;
-          if (collideWalls(s, s.r)) { const sa = ang+(Math.PI/2)*s.steer; s.x+=Math.cos(sa)*s.spd*1.1; s.y+=Math.sin(sa)*s.spd*1.1; collideWalls(s, s.r); }
-          s.angle = Math.atan2(s.y-py, s.x-px);
-        }
-        if (d < s.r + player.r) {
-          hurtPlayer(s.dmg); if (state.screen!=='playing') return;
-          if (s.type === 'kamikaze') { s.hp = 0; }
-        }
-        bullets.forEach(b => { if (b.life>0 && Math.hypot(b.x-s.x,b.y-s.y)<s.r+(b.flame?10:4)) { s.hp-=b.dmg; if(!b.pierce&&!b.flame)b.life=0; splatter(s.x,s.y,s.slime,2,false); } });
-        if (s.hp <= 0) {
-          s.dead = true; SFX.squish();
-          if (s.type === 'kamikaze') explodeAt(s.x, s.y, 95, 70);
-          else { splatter(s.x, s.y, s.slime, 8, true); burst(s.x, s.y, s.slime, 10); }
-          state.kills++; state.stats.totalKills++; stageKills++; state.runMoney += s.money * (swarmTimer>0?2:1); addXp(s.xp);
-          if (Math.random() < 0.22) pickups.push({x:s.x,y:s.y,type:Math.random()<0.35?'med':Math.random()<0.7?'ammo':'money',life:600});
-          updateHUD();
-        }
-      });
-      spiders = spiders.filter(s => !s.dead);
-      if (state.screen!=='playing') return;
-
-      if (boss) {
-        const ang = Math.atan2(player.y-boss.y, player.x-boss.x); boss.angle = ang; boss.phase += 0.18;
-        boss.x += Math.cos(ang)*boss.spd; boss.y += Math.sin(ang)*boss.spd; collideWalls(boss, boss.r);
-        if (Math.hypot(player.x-boss.x, player.y-boss.y) < boss.r+player.r) hurtPlayer(Math.round(18*rankScale().dmg));
-        if (state.screen!=='playing') return;
-        if (--boss.fireCd <= 0 && hasLOS(boss.x, boss.y, player.x, player.y)) { boss.fireCd = 48; [-0.32,0,0.32].forEach(o => acidOrbs.push({x:boss.x,y:boss.y,vx:Math.cos(ang+o)*3.8,vy:Math.sin(ang+o)*3.8})); }
-        bullets.forEach(b => { if(b.life>0 && Math.hypot(b.x-boss.x,b.y-boss.y)<boss.r+4){boss.hp-=b.dmg; if(!b.pierce)b.life=0;} });
-        const pct = Math.max(0, Math.round((boss.hp/boss.maxHp)*100));
-        document.getElementById('bossHpFill').style.width = pct+'%'; document.getElementById('bossHpText').textContent = pct+'%';
-        if (boss.hp <= 0) { explodeAt(boss.x, boss.y, 160, 0); state.kills+=5; state.stats.totalKills+=5; state.stats.bossKills++; state.runMoney += (swarmTimer>0 ? 240 : 120); addXp(90); boss=null; document.getElementById('bossHud').classList.add('hidden'); updateHUD(); }
-      }
-
+      combatStep(); if(state.screen!=='playing')return;
       pickups.forEach(pk => {
         pk.life--;
         const dx = player.x-pk.x, dy = player.y-pk.y, d = Math.hypot(dx, dy);
-        if (d < 85 && d > 1) { pk.x += (dx/d)*4; pk.y += (dy/d)*4; }
+        if (d < 85+90*run.perks[8] && d > 1) { pk.x += (dx/d)*4; pk.y += (dy/d)*4; }
         if (d < 22) {
           pk.taken = true; SFX.pickup();
           if (pk.type === 'med') player.hp = Math.min(player.maxHp, player.hp+35+(state.upgrades.med-1)*10);
@@ -1237,12 +1024,11 @@
       rings.forEach(rg => { rg.r+=(rg.maxR-rg.r)*0.16; rg.life-=0.05; });
       rings = rings.filter(rg => rg.life > 0);
     }
-
     function drawSpider(s, isBoss = false) {
       const sc = isBoss ? 2.1 : (s.r/12.5);
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle);
       ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(-1, 3, 13*sc, 10*sc, 0, 0, Math.PI*2); ctx.fill();
-      ctx.strokeStyle = isBoss ? '#a3e635' : s.leg; ctx.lineWidth = Math.max(1.8, 1.8*sc); ctx.lineCap = 'round';
+      ctx.strokeStyle = isBoss ? s.eye : s.leg; ctx.lineWidth = Math.max(1.8, 1.8*sc); ctx.lineCap = 'round';
       for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
         const sw = Math.sin(s.phase+i*1.45+(side===1?Math.PI:0))*3.8*sc, bx=(4-i*3.2)*sc, by=side*4*sc;
         ctx.beginPath(); ctx.moveTo(bx,by); ctx.lineTo(bx+sw*0.65+(1.5-i)*2.5*sc,side*11*sc); ctx.lineTo(bx+sw+(1.5-i)*4.5*sc,side*16.5*sc); ctx.stroke();
@@ -1254,7 +1040,6 @@
       ctx.beginPath(); ctx.arc(6.5*sc,-2*sc,1.5*sc,0,Math.PI*2); ctx.arc(6.5*sc,2*sc,1.5*sc,0,Math.PI*2); ctx.fill();
       ctx.restore();
     }
-
     function drawSoldier(p) {
       const sk = currentSkin(), step = p.moving ? Math.sin(p.walkPhase)*6.5 : 0;
       ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.angle);
@@ -1272,22 +1057,19 @@
       ctx.fillStyle = sk.visor; ctx.beginPath(); ctx.roundRect(2.5,-4,4.2,8,2); ctx.fill();
       ctx.restore();
     }
-
     function draw() {
       fpsFrames++; const now = performance.now();
       if (now - fpsLast >= 600) { document.getElementById('fpsBadge').textContent = Math.round(fpsFrames*1000/(now-fpsLast)); fpsFrames=0; fpsLast=now; }
-
-      ctx.save(); if (shake>0.4) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
+      ctx.save(); if (meta.shake && shake>0.4) ctx.translate((Math.random()-0.5)*shake, (Math.random()-0.5)*shake);
       ctx.translate(-cam.x, -cam.y);
       ctx.drawImage(floorCanvas, 0, 0);
-
+      floorFX();
       if (!state.ecoGfx) BEACONS.forEach(b => {
         const pulse = 0.08 + Math.max(0, Math.sin(time*2.5+b.phase))*0.14;
         const g = ctx.createRadialGradient(b.x,b.y,6,b.x,b.y,120);
         g.addColorStop(0, b.color==='#ef4444'?`rgba(239,68,68,${pulse})`:`rgba(245,158,11,${pulse})`);
         g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(b.x,b.y,120,0,Math.PI*2); ctx.fill();
       });
-
       // Explosive barrels
       barrels.forEach(br => {
         ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.arc(br.x, br.y, 13, 0, Math.PI*2); ctx.fill();
@@ -1306,7 +1088,6 @@
       crates.forEach(c => { ctx.fillStyle=c.kind==='med'?'#065f46':'#78350f'; ctx.fillRect(c.x-13,c.y-13,26,26); ctx.strokeStyle=c.kind==='med'?'#34d399':'#f59e0b'; ctx.lineWidth=2; ctx.strokeRect(c.x-13,c.y-13,26,26); ctx.fillStyle='#fff'; ctx.font='bold 11px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(c.kind==='med'?'+':'A',c.x,c.y+0.5); });
       pickups.forEach(pk => { ctx.fillStyle=pk.type==='med'?'#10b981':pk.type==='money'?'#facc15':'#f59e0b'; ctx.beginPath(); ctx.arc(pk.x,pk.y,9,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#0f172a'; ctx.font='bold 10px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(pk.type==='med'?'+':pk.type==='money'?'$':'A',pk.x,pk.y+0.5); });
       turrets.forEach(tr => { ctx.save(); ctx.translate(tr.x,tr.y); ctx.fillStyle='#334155'; ctx.beginPath(); ctx.arc(0,0,11,0,Math.PI*2); ctx.fill(); ctx.rotate(tr.angle); ctx.fillStyle='#06b6d4'; ctx.fillRect(0,-3,16,6); ctx.restore(); });
-
       if (pointer.active && state.screen==='playing') {
         const wx=pointer.sx+cam.x, wy=pointer.sy+cam.y;
         ctx.strokeStyle='rgba(132,204,22,0.35)'; ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(player.x,player.y); ctx.lineTo(wx,wy); ctx.stroke(); ctx.setLineDash([]);
@@ -1323,10 +1104,9 @@
         fg.addColorStop(0, `rgba(254,240,138,${flashLight.life*0.5})`); fg.addColorStop(1,'rgba(0,0,0,0)');
         ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(flashLight.x, flashLight.y, 180, 0, Math.PI*2); ctx.fill();
       }
-
       shells.forEach(s => { ctx.fillStyle='#eab308'; ctx.fillRect(s.x,s.y,3,2); });
-      spiders.forEach(s => drawSpider(s, false));
-      if (boss) drawSpider(boss, true);
+      spiders.forEach(s => drawUnit(s, false));
+      if (boss) drawUnit(boss, true);
       bullets.forEach(b => {
         if (b.flame) { ctx.fillStyle='rgba(249,115,22,0.75)'; ctx.beginPath(); ctx.arc(b.x,b.y,7+Math.random()*4,0,Math.PI*2); ctx.fill(); }
         else { ctx.strokeStyle=b.color; ctx.lineWidth=b.pierce?4:2.5; ctx.beginPath(); ctx.moveTo(b.x,b.y); ctx.lineTo(b.x-b.vx*1.4,b.y-b.vy*1.4); ctx.stroke(); }
@@ -1343,7 +1123,6 @@
       acidOrbs.forEach(o => { ctx.fillStyle='#a3e635'; ctx.beginPath(); ctx.arc(o.x,o.y,5.5,0,Math.PI*2); ctx.fill(); });
       rings.forEach(rg => { ctx.strokeStyle=rg.color; ctx.globalAlpha=rg.life; ctx.lineWidth=4*rg.life; ctx.beginPath(); ctx.arc(rg.x,rg.y,rg.r,0,Math.PI*2); ctx.stroke(); ctx.globalAlpha=1; });
       particles.forEach(p => { ctx.globalAlpha=Math.max(0,p.life); ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); }); ctx.globalAlpha=1;
-
       // Allied Medic Bot
       if (state.upgrades.bot > 0 && bot) {
         ctx.save(); ctx.translate(bot.x, bot.y);
@@ -1352,17 +1131,15 @@
         ctx.fillStyle = '#dcfce7'; ctx.fillRect(-1.5, -4, 3, 8); ctx.fillRect(-4, -1.5, 8, 3);
         ctx.restore();
       }
-
       drawSoldier(player);
-      WALLS.forEach(w => { ctx.fillStyle=w.kind==='cover'?'#334155':w.kind==='pillar'?'#475569':'#262f2c'; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(w.x,w.y,w.w,4); ctx.strokeStyle='#0f172a'; ctx.lineWidth=2; ctx.strokeRect(w.x,w.y,w.w,w.h); });
+      WALLS.forEach(w => { if(w.kind==="gate"&&run?.exit)return; ctx.fillStyle=w.kind==='cover'?'#334155':w.kind==='pillar'?'#475569':'#262f2c'; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(w.x,w.y,w.w,4); ctx.strokeStyle='#0f172a'; ctx.lineWidth=2; ctx.strokeRect(w.x,w.y,w.w,w.h); });
+      foregroundFX();
       ctx.restore();
-
       // Progressive Horror Darkness, Blackout Event & Flicker
       if (!state.ecoGfx) {
         const fear = fearLevel();
-        const th = SECTOR_THEMES[Math.min(SECTOR_THEMES.length - 1, state.selectedSector - 1)];
+        const region=run?.region??spec().region; const th={...SECTOR_THEMES[region%5],a:regions[region][3],b:'#121b1d'};
         ctx.fillStyle = th.tint; ctx.fillRect(0, 0, VW, VH);
-
         const blackout = blackoutTimer > 0 ? 0.34 : 0;
         const flickerDip = (fear > 0.2 && Math.sin(time * 9.7) * Math.sin(time * 23.1) > 0.86) ? (0.18 + fear * 0.22) : 0;
         const innerR = Math.max(36, 125 - fear * 68 - (blackoutTimer > 0 ? 30 : 0));
@@ -1372,7 +1149,6 @@
         vig.addColorStop(0, 'rgba(0,0,0,0)');
         vig.addColorStop(1, `rgba(2, 2, 4, ${darkAlpha.toFixed(2)})`);
         ctx.fillStyle = vig; ctx.fillRect(0, 0, VW, VH);
-
         // Glowing spider eyes piercing THROUGH the darkness!
         if (state.screen === 'playing' && (fear > 0.2 || blackoutTimer > 0)) {
           ctx.save(); ctx.translate(-cam.x, -cam.y);
@@ -1385,7 +1161,6 @@
           ctx.restore();
         }
       }
-
       // Low-HP crimson pulse & hit blood splash
       const lowRatio = player && player.maxHp > 0 ? Math.max(0, 1 - (player.hp / (player.maxHp * 0.35))) : 0;
       const edgeRed = Math.max(hitBlood * 0.45, lowRatio * (0.28 + Math.abs(Math.sin(time * 6)) * 0.22));
@@ -1395,7 +1170,6 @@
         rg.addColorStop(1, `rgba(220, 38, 38, ${Math.min(0.68, edgeRed).toFixed(2)})`);
         ctx.fillStyle = rg; ctx.fillRect(0, 0, VW, VH);
       }
-
       if (state.screen === 'playing') {
         rctx.clearRect(0,0,70,70); const sx=70/WORLD_W, sy=70/WORLD_H;
         rctx.fillStyle='rgba(100,116,139,0.55)'; WALLS.forEach(w => rctx.fillRect(w.x*sx,w.y*sy,Math.max(1,w.w*sx),Math.max(1,w.h*sy)));
@@ -1404,8 +1178,8 @@
         rctx.fillStyle='#4ade80'; spiders.forEach(s => rctx.fillRect(s.x*sx-1,s.y*sy-1,2,2));
         rctx.fillStyle='#38bdf8'; rctx.beginPath(); rctx.arc(player.x*sx,player.y*sy,2.5,0,Math.PI*2); rctx.fill();
       }
+      screenFX();
     }
-
     // Simulation always runs at 60 Hz, independent of display refresh.
     const stepMs=1000/60;
     let lastFrame=0, accumulator=0, lastDraw=-Infinity;
@@ -1420,27 +1194,18 @@
         draw(); lastDraw=now-lastDraw>interval*2 ? now : lastDraw+interval;
       }
     }
-
     // UI Renderers
     function renderWeaponBar() {
       const bar = document.getElementById('weaponBar');
-      bar.innerHTML = WEAPONS.map((w, i) => `<button data-w="${i}" class="flex-1 min-w-[78px] py-3 text-center font-bold text-xs border-r last:border-r-0 border-white/10 cursor-pointer ${!w.unlocked?'opacity-35':state.weaponIdx===i?'bg-lime-500/20 text-lime-300 border-t-2 border-t-lime-400':'text-slate-300'}"><div>${state.lang==='ru'?w.short:['1.SMG','2.M4','3.AK-7','4.XM','5.FL','6.PL','7.RG'][i]}</div><div class="font-mono opacity-80">${w.unlocked?(w.ammo===Infinity?'∞':w.ammo):'🔒'}</div></button>`).join('');
+      bar.innerHTML=WEAPONS.map((w,i)=>!w.unlocked?'':`<button data-w="${i}" class="equipGun" aria-pressed="${i===state.weaponIdx}" style="color:${rarity[tier(i)]}"><div>${t('guns')[i]}</div><div>${w.ammo===Infinity?'∞':w.ammo}</div></button>`).join('');
+      const active=bar.querySelector('[aria-pressed=true]');
+      if(active)bar.scrollLeft=Math.max(0,active.offsetLeft-bar.offsetLeft-bar.clientWidth/2+active.offsetWidth/2);
       bar.querySelectorAll('[data-w]').forEach(b => b.onclick = () => { const i=+b.dataset.w; if(WEAPONS[i].unlocked){state.weaponIdx=i; save(); renderWeaponBar();} });
-    }
-    function renderSectorPicker() {
-      $('mission').textContent=missionName();
-      $('modeCampaignBtn').setAttribute('aria-pressed',state.mode==='campaign');
-      $('modeSurvivalBtn').setAttribute('aria-pressed',state.mode==='survival');
-      $('nightmareBtn').setAttribute('aria-pressed',state.nightmare);
-      const p = document.getElementById('sectorPicker'); p.classList.toggle('hidden', state.mode!=='campaign');
-      p.innerHTML = SECTORS.map(s => { const op=s.id<=state.unlockedSector, sel=s.id===state.selectedSector; return `<button data-sec="${s.id}" ${op?'':'disabled'} class="py-2.5 rounded-xl font-extrabold border ${!op?'opacity-30 bg-black/40 border-white/10':sel?'bg-amber-400 text-slate-950 border-amber-300 cursor-pointer':'bg-white/10 text-slate-200 border-white/15 cursor-pointer'}">${op?'S'+s.id:'🔒'}</button>`; }).join('');
-      p.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => { state.selectedSector=+b.dataset.sec; save(); renderSectorPicker(); updateHUD(); });
-      document.getElementById('playSectorNum').textContent = state.mode==='campaign' ? 'S'+state.selectedSector : '∞';
     }
     function renderShop() {
       $('menuMoney').textContent = state.money;
       $('shopMoney').textContent = state.money;
-      $('shopPlayBtn').textContent = t(state.screen==='victory' ? (state.selectedSector===SECTORS.length?'toMenu':'next') : 'play');
+      $('shopPlayBtn').textContent = t(state.screen==='victory' ? (state.mode!=='campaign'||state.selectedSector===SECTORS.length?'toMenu':'next') : 'play');
       document.querySelectorAll('[data-stab]').forEach(el=>el.classList.toggle('selected-tab', el.dataset.stab===state.shopTab));
       const body = document.getElementById('shopBody');
       if (state.shopTab==='weapons') {
@@ -1464,8 +1229,8 @@
         body.querySelectorAll('[data-skb]').forEach(el => el.onclick = () => { const s=SKINS.find(x=>x.id===el.dataset.skb); if(state.money>=s.price){state.money-=s.price;s.unlocked=true;state.skinId=s.id;save();SFX.reward();renderShop();} });
         body.querySelectorAll('[data-ska]').forEach(el => el.onclick = () => { const s=SKINS.find(x=>x.id===el.dataset.ska); AdManager.showRewarded('skin_ad', s.name, ()=>{s.unlocked=true;state.skinId=s.id;save();renderShop();}); });
       }
+      decorateShop();
     }
-
     function openSupplyCrate() {
       AdManager.showRewarded('supply_crate', '📦 Сундук снабжения', () => {
         const roll = Math.random();
@@ -1477,7 +1242,6 @@
         save(); notifyUser(`📦 ${msg}`); updateHUD(); renderShop(); renderWeaponBar();
       });
     }
-
     function renderDaily() {
       const today = todayLocal(), claimedToday = state.lastDailyDate === today;
       document.getElementById('dailyGrid').innerHTML = DAILY_REWARDS.map((d, i) => {
@@ -1489,32 +1253,21 @@
     }
     function grantDaily(mult) {
       const today = todayLocal(); if (state.lastDailyDate === today) return;
-      const d = DAILY_REWARDS[state.dailyDay % 7];
+      const d = DAILY_REWARDS[state.dailyDay % 30];
       if (d.money) state.money += d.money * mult;
       if (d.grenades) state.gear.grenades += d.grenades * mult;
       if (d.medkits) state.gear.medkits += d.medkits * mult;
       if (d.turrets) state.gear.turrets += d.turrets * mult;
-      state.dailyDay = (state.dailyDay + 1) % 7; state.lastDailyDate = today; save();
+      state.dailyDay = (state.dailyDay + 1) % 30; state.lastDailyDate = today; save();
       SFX.reward(); renderDaily(); updateHUD();
     }
-
-    function renderMedals() {
-      document.getElementById('medalsList').innerHTML = MEDALS.map((m,i) => {
-        const cur = Math.min(m.target, state.stats[m.stat] || 0), done = cur >= m.target, cl = state.claimedMedals.includes(m.id);
-        return `<div class="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1"><div class="flex justify-between text-xs"><b>${t('badges')[i]}</b><span class="text-amber-400 font-mono">+$${m.reward}</span></div><p class="text-[10px] text-slate-400">${t('goals')[i]} (${cur}/${m.target})</p>${cl?'<span class="text-[10px] text-emerald-400 font-bold">' + t('claimed') + ' ✓</span>':done?`<button data-med="${m.id}" class="px-3 py-1 rounded bg-lime-500 text-slate-950 text-[11px] font-bold cursor-pointer">${t('claim')} $${m.reward}</button>`:''}</div>`;
-      }).join('');
-      document.querySelectorAll('[data-med]').forEach(b => b.onclick = () => {
-        const m = MEDALS.find(x => x.id === b.dataset.med);
-        if (!state.claimedMedals.includes(m.id)) { state.claimedMedals.push(m.id); state.money += m.reward; save(); SFX.reward(); renderMedals(); updateHUD(); }
-      });
-    }
-
+    function renderMedals(){openHub('achievements');}
     function updateHUD() {
       const hp = player ? Math.max(0, Math.round(player.hp)) : maxHpCalc(), mhp = player ? player.maxHp : maxHpCalc();
       document.getElementById('hpFill').style.width = `${Math.min(100,(hp/mhp)*100)}%`;
       document.getElementById('hpText').textContent = hp;
-      document.getElementById('hudStage').textContent = state.mode==='campaign' ? 'S'+state.selectedSector : t('wave')[0]+state.wave;
-      document.getElementById('hudLeft').textContent = boss ? t('boss') : (state.mode==='campaign' ? Math.max(0, (stageTarget||0)-(stageKills||0)) : state.kills);
+      document.getElementById('hudStage').textContent = state.mode==='campaign' ? 'S'+state.selectedSector : state.mode==='survival'?t('wave')[0]+state.wave:'◆';
+      document.getElementById('hudLeft').textContent = run?objectiveLeft():0;
       document.getElementById('hudMoney').textContent = state.money + (state.screen==='playing'?state.runMoney:0);
       document.getElementById('menuMoney').textContent = state.money;
       document.getElementById('shopMoney').textContent = state.money;
@@ -1524,7 +1277,6 @@
       document.getElementById('cntMedkit').textContent = state.gear.medkits;
       document.getElementById('cntTurret').textContent = state.gear.turrets;
     }
-
     // Lucky Wheel & Leaderboard Renderers
     let wheelAngle = 0, wheelBusy = false;
     function spinWheel(isFree) {
@@ -1552,15 +1304,15 @@
       }
       box.innerHTML = state.leaders.map((l, i) => `
         <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-          <div><b class="text-amber-300">#${i+1}</b> · <b>${l.kills} ☠</b> <span class="text-slate-400">(${t(['night','survival','campaign'].includes(l.mode)?l.mode:({'КОШМАР':'night','ВЫЖ.':'survival'}[l.mode]||'campaign'))} · ${l.sector}, ${t('rank')} ${l.rank})</span></div>
+          <div><b class="text-amber-300">#${i+1}</b> · <b>${l.kills} ☠</b> <span class="text-slate-400">(${l.hard?'☠ ':''}${Object.prototype.hasOwnProperty.call(modes,l.mode)?tr(modes[l.mode]):t(['night','КОШМАР'].includes(l.mode)?'night':l.mode==='ВЫЖ.'?'survival':'campaign')} · ${l.sector}, ${t('rank')} ${l.rank})</span></div>
           <span class="text-[10px] text-slate-400 font-mono">${l.date}</span>
         </div>
       `).join('');
     }
-
     // Bindings
     const panels = ['shopOverlay','bonusOverlay','settingsOverlay','leadersOverlay','dailyOverlay','medalsOverlay','wheelOverlay'];
     function closePanels() {
+      $('hub').hidden=true;
       for (const id of panels) $(id).classList.add('hidden');
     }
     function openPanel(id, button) {
@@ -1586,6 +1338,7 @@
       $('joyKnob').style.transform='translate(-50%,-50%)';
     }
     function toBase() {
+      fanfare.pause();run=null;$('tools').hidden=true;$('objective').hidden=true;$('perks').hidden=true;
       clearTrial();
       resetInput();
       state.screen='menu'; state.paused=false;
@@ -1604,13 +1357,10 @@
       AdManager.maybeShowInt(fn);
     }
     function nextSector() {
-      if(state.selectedSector>=SECTORS.length) return toBase();
+      if(state.mode!=='campaign'||state.selectedSector>=SECTORS.length) return toBase();
       state.selectedSector++;
       renderSectorPicker();
       startGame();
-    }
-    function missionName() {
-      return state.mode==='campaign' ? t('sector')+' '+state.selectedSector+' · '+t('sectors')[state.selectedSector-1] : t('survival');
     }
     function renderSettings() {
       const values={
@@ -1627,7 +1377,7 @@
     }
     setOption('langBtn',()=>{
       state.lang=LANGS[(LANGS.indexOf(state.lang)+1)%LANGS.length];
-      applyLang(); renderWeaponBar(); renderSectorPicker(); updateHUD(); buildFloor();
+      applyLang(); syncLabels(); renderWeaponBar(); renderSectorPicker(); updateHUD(); buildFloor();
     });
     setOption('gfxBtn',()=>state.ecoGfx=!state.ecoGfx);
     setOption('fpsBtn',()=>state.fps=!state.fps);
@@ -1647,7 +1397,7 @@
     $('closeLeadersBtn').onclick=$('homeBtn').onclick;
     $('closeShopBtn').onclick=()=>state.screen==='menu'?$('homeBtn').click():closePanels();
     $('modeCampaignBtn').onclick=()=>{state.mode='campaign';renderSectorPicker();save();};
-    $('modeSurvivalBtn').onclick=()=>{state.mode='survival';renderSectorPicker();save();};
+    $('modeSurvivalBtn').onclick=()=>openHub('modes');
     $('nightmareBtn').onclick=()=>{
       state.nightmare=!state.nightmare;
       renderSectorPicker(); save(); notifyUser(state.nightmare?t('night')+' ×2':t('normal'));
@@ -1664,6 +1414,8 @@
     $('vicNextBtn').onclick=()=>finishAndGo(nextSector);
     $('pauseExitBtn').onclick=toBase;
     window.handleBack=()=>{
+      if(!$('hub').hidden){closeHub();return true;}
+      if(run?.choice)return true;
       for(const id of [...panels].reverse()) {
         if($(id).classList.contains('hidden')) continue;
         if(['wheelOverlay','medalsOverlay','dailyOverlay'].includes(id)) $(id).classList.add('hidden');
@@ -1678,6 +1430,7 @@
     };
     let inBackground=false;
     window.backgroundGame=()=>{
+      fanfare.pause();
       inBackground=true; resetInput(); save();
       if(state.screen==='playing'&&!state.paused) $('pauseBtn').click();
       SFX.ctx?.suspend();
@@ -1690,7 +1443,6 @@
     document.addEventListener('visibilitychange',()=>document.hidden?backgroundGame():foregroundGame());
     window.addEventListener('pagehide',save);
     window.addEventListener('blur',resetInput);
-
     // Secondary touches may never generate click. Dispatch on pointerdown once.
     for (const [id,action] of Object.entries({btnDash:useDash,btnGrenade:useGrenade,btnMedkit:useMedkit,btnTurret:useTurret})) {
       $(id).addEventListener('pointerdown',event=>{
@@ -1716,21 +1468,19 @@
     document.getElementById('closeWheelBtn').onclick = () => document.getElementById('wheelOverlay').classList.add('hidden');
     document.getElementById('spinFreeBtn').onclick = () => spinWheel(true);
     document.getElementById('spinAdBtn').onclick = () => AdManager.showRewarded('wheel_spin', 'Колесо фортуны', () => spinWheel(false));
-    document.getElementById('openMedalsBtn').onclick = () => { renderMedals(); document.getElementById('medalsOverlay').classList.remove('hidden'); };
+    document.getElementById('openMedalsBtn').onclick = renderMedals;
     document.getElementById('closeMedalsBtn').onclick = () => document.getElementById('medalsOverlay').classList.add('hidden');
     document.getElementById('vicDoubleBtn').onclick = () => AdManager.showRewarded('vic_x2', 'x2 награда', () => { state.money+=state.lastVicReward; save(); document.getElementById('vicReward').textContent=state.lastVicReward*2; document.getElementById('vicDoubleBtn').classList.add('hidden'); updateHUD(); });
     document.getElementById('reviveBtn').onclick = () => AdManager.showRewarded('revive', 'Второе дыхание', () => { state.revived=true; state.money-=state.deathReward; state.leaders=previousLeaders; save(); state.screen='playing'; state.paused=false; window.syncBanner(); document.getElementById('gameOverOverlay').classList.add('hidden'); ['pauseBtn','radarWrap','gadgetBar','joystick'].forEach(i=>document.getElementById(i).classList.remove('hidden')); initRun(true); });
-    document.getElementById('doubleMoneyBtn').onclick = () => AdManager.showRewarded('money_x2', 'x2 трофеи', () => { state.doubled=true; state.money+=state.deathReward; save(); document.getElementById('doubleMoneyBtn').classList.add('hidden'); document.getElementById('goMoney').textContent=state.deathReward*2; updateHUD(); });
+    document.getElementById('doubleMoneyBtn').onclick = () => AdManager.showRewarded('money_x2', 'x2 трофеи', () => { state.doubled=true; $('reviveBtn').classList.add('hidden'); state.money+=state.deathReward; save(); document.getElementById('doubleMoneyBtn').classList.add('hidden'); document.getElementById('goMoney').textContent=state.deathReward*2; updateHUD(); });
     document.getElementById('freeMinigunBtn').onclick = () => AdManager.showRewarded('starter_minigun', 'Миниган', () => { state.pendingMinigun=true;save(); });
     document.getElementById('freeCashBtn').onclick = () => AdManager.showRewarded('free_cash', '+$120', () => { state.money+=120; save(); updateHUD(); });
-    document.getElementById('pauseBtn').onclick = () => { if(state.screen==='playing'){resetInput(); state.paused=!state.paused; if(state.paused) save(); document.getElementById('pauseOverlay').classList.toggle('hidden', !state.paused);} };
+    document.getElementById('pauseBtn').onclick = () => { if(state.screen==='playing'&&!run.choice){resetInput(); state.paused=!state.paused; if(state.paused) save(); document.getElementById('pauseOverlay').classList.toggle('hidden', !state.paused);} };
     document.getElementById('resumeBtn').onclick = () => { state.paused=false; document.getElementById('pauseOverlay').classList.add('hidden'); };
     document.getElementById('pauseHealAdBtn').onclick = () => AdManager.showRewarded('pause_heal', '100% HP + 💣', () => { player.hp=player.maxHp; state.gear.grenades++; save(); updateHUD(); });
-
     const unlockAudio = () => { if (BGM.enabled) BGM.start(); };
     window.addEventListener('pointerdown', unlockAudio, { once: true });
     window.addEventListener('keydown', unlockAudio, { once: true });
-
     window.addEventListener('keydown', e => {
       keys[e.code]=true;
       if(['Digit1','Digit2','Digit3','Digit4','Digit5','Digit6','Digit7'].includes(e.code)){const i=+e.code.slice(-1)-1; if(WEAPONS[i]?.unlocked){state.weaponIdx=i;save();renderWeaponBar();}}
@@ -1743,7 +1493,6 @@
     canvas.addEventListener('pointermove', e => { if(!pointer.active || pointer.id!==e.pointerId)return; const p=toLocal(e); pointer.sx=p.x; pointer.sy=p.y; });
     window.addEventListener('pointerup', e => { if(e.pointerId===pointer.id) pointer.active=false; });
     window.addEventListener('pointercancel', e => { if(e.pointerId===pointer.id) pointer.active=false; });
-
     // Virtual joystick handlers (multi-touch safe via pointerId)
     (() => {
       const wrap = document.getElementById('joystick'), base = document.getElementById('joyBase'), knob = document.getElementById('joyKnob');
@@ -1771,6 +1520,7 @@
       base.addEventListener('lostpointercapture', end);
     })();
 
+    setupHub();
     buildFloor(); spawnWorldProps();
     player = { x:WORLD_W/2, y:WORLD_H/2, r:12, angle:-Math.PI/2, walkPhase:0, moving:false, hp:maxHpCalc(), maxHp:maxHpCalc(), fireCd:0, invuln:0 };
     bot = { x:player.x-36, y:player.y-20, angle:0, fireCd:0, healCd:180 };
