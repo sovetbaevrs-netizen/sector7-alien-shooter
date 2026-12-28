@@ -24,7 +24,7 @@
     <header class="android-header flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-emerald-500/20">
       <div>
         <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
-          <span class="text-lime-400">SECTOR 7</span>
+          <span class="text-lime-400" data-i18n="appTitle">ПРОТОКОЛ БЛЭКАУТ</span>
           <span class="text-xs font-semibold px-2 py-0.5 rounded bg-lime-500/20 text-lime-300 border border-lime-500/30">Ultimate Edition</span>
         </h1>
         <p class="text-xs text-slate-400 mt-0.5">5 карт • бочки • гнёзда • камикадзе • XP/скины • медали • 7-дн. бонус • RU/KZ/EN • FPS/ECO</p>
@@ -114,7 +114,7 @@
               </div>
 
               <div class="space-y-1">
-                <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-lime-400 drop-shadow-[0_0_20px_rgba(132,204,22,0.45)]">BLACKOUT PROTOCOL</h2>
+                <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-lime-400 drop-shadow-[0_0_20px_rgba(132,204,22,0.45)]" data-i18n="appTitle">ПРОТОКОЛ БЛЭКАУТ</h2>
                 <p class="text-[11px] font-semibold uppercase tracking-widest text-rose-400">Sci-Fi Horror • Ultimate</p>
               </div>
 
@@ -340,14 +340,16 @@
 
     // Localization RU / KZ / EN
     const I18N = {
-      ru: { left:'Цель', rank:'Ранг', daily:'Бонус', dailyTitle:'Ежедневный бонус (7 дней)', medalsTitle:'Медали и достижения', campaign:'КАМПАНИЯ', survival:'ВЫЖИВАНИЕ', play:'В БОЙ', shop:'Магазин', crate:'Сундук', minigunAd:'Миниган', claim:'Забрать', cleared:'Сектор зачищен!', dead:'Боец погиб' },
-      kz: { left:'Мақсат', rank:'Дәреже', daily:'Бонус', dailyTitle:'Күнделікті бонус (7 күн)', medalsTitle:'Медальдар мен жетістіктер', campaign:'КАМПАНИЯ', survival:'АМАН ҚАЛУ', play:'ҰРЫСҚА', shop:'Дүкен', crate:'Сандық', minigunAd:'Миниган', claim:'Алу', cleared:'Сектор тазартылды!', dead:'Сарбаз қаза тапты' },
-      en: { left:'Goal', rank:'Rank', daily:'Daily', dailyTitle:'7-Day Daily Bonus', medalsTitle:'Medals & Achievements', campaign:'CAMPAIGN', survival:'SURVIVAL', play:'DEPLOY', shop:'Shop', crate:'Crate', minigunAd:'Minigun', claim:'Claim', cleared:'Sector Cleared!', dead:'Soldier Down' }
+      ru: { appTitle:'ПРОТОКОЛ БЛЭКАУТ', left:'Цель', rank:'Ранг', daily:'Бонус', dailyTitle:'Ежедневный бонус (7 дней)', medalsTitle:'Медали и достижения', campaign:'КАМПАНИЯ', survival:'ВЫЖИВАНИЕ', play:'В БОЙ', shop:'Магазин', crate:'Сундук', minigunAd:'Миниган', claim:'Забрать', cleared:'Сектор зачищен!', dead:'Боец погиб' },
+      kz: { appTitle:'ТҮНЕК ХАТТАМАСЫ', left:'Мақсат', rank:'Дәреже', daily:'Бонус', dailyTitle:'Күнделікті бонус (7 күн)', medalsTitle:'Медальдар мен жетістіктер', campaign:'КАМПАНИЯ', survival:'АМАН ҚАЛУ', play:'ҰРЫСҚА', shop:'Дүкен', crate:'Сандық', minigunAd:'Миниган', claim:'Алу', cleared:'Сектор тазартылды!', dead:'Сарбаз қаза тапты' },
+      en: { appTitle:'BLACKOUT PROTOCOL', left:'Goal', rank:'Rank', daily:'Daily', dailyTitle:'7-Day Daily Bonus', medalsTitle:'Medals & Achievements', campaign:'CAMPAIGN', survival:'SURVIVAL', play:'DEPLOY', shop:'Shop', crate:'Crate', minigunAd:'Minigun', claim:'Claim', cleared:'Sector Cleared!', dead:'Soldier Down' }
     };
     const LANGS = ['ru', 'kz', 'en'];
     let langIdx = 0;
     function applyLang() {
       const code = LANGS[langIdx], dict = I18N[code];
+      document.documentElement.lang = code === 'kz' ? 'kk' : code;
+      document.title = `${dict.appTitle} — Top-Down Sci-Fi Shooter`;
       document.getElementById('langBtn').textContent = code.toUpperCase();
       document.querySelectorAll('[data-i18n]').forEach(el => { if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n]; });
     }
