@@ -15,12 +15,11 @@
     .glass { background: rgba(7, 12, 10, 0.90); backdrop-filter: blur(8px); }
     body.is-android .demo-sidebar { display: none !important; }
     body.is-android .android-header { display: none !important; }
-    html, body.is-android { height: 100%; overflow: hidden; }
-    body.is-android .main-wrap { padding: 0 !important; margin: 0 !important; max-width: 100% !important; height: 100dvh; height: 100vh; display: flex; flex-direction: column; }
-    body.is-android .game-grid { display: flex !important; flex: 1; min-height: 0; width: 100%; margin: 0 !important; }
-    body.is-android .game-col { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; }
-    body.is-android .game-shell { max-width: 100vw !important; width: 100% !important; height: 100% !important; flex: 1; min-height: 0; border-radius: 0 !important; border: none !important; box-shadow: none !important; }
-    body.is-android .canvas-wrap { aspect-ratio: auto !important; flex: 1 1 auto !important; min-height: 0 !important; width: 100% !important; }
+    html, body.is-android { height: 100%; overflow: hidden; background: #0a0f0d; }
+    body.is-android .main-wrap { padding: 0 !important; margin: 0 !important; max-width: 100% !important; }
+    /* Game shell pinned to the whole physical screen */
+    body.is-android .game-shell { position: fixed !important; inset: 0 !important; width: 100vw !important; max-width: 100vw !important; height: 100vh !important; height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; border: none !important; box-shadow: none !important; z-index: 5; display: flex !important; flex-direction: column !important; }
+    body.is-android .canvas-wrap { aspect-ratio: auto !important; flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; width: 100% !important; }
     body.is-android .hud-bar { padding: 10px 12px !important; font-size: 13px !important; padding-top: max(10px, env(safe-area-inset-top)) !important; }
     body.is-android #weaponBar { padding-bottom: env(safe-area-inset-bottom); }
     body.is-android #weaponBar button { min-width: 84px !important; padding: 14px 8px !important; font-size: 13px !important; }
@@ -793,6 +792,7 @@
       canvas.width = VW; canvas.height = VH;
     }
     syncCanvasSize();
+    requestAnimationFrame(syncCanvasSize); setTimeout(syncCanvasSize, 300); setTimeout(syncCanvasSize, 1200);
     window.addEventListener('resize', syncCanvasSize);
     window.addEventListener('orientationchange', () => setTimeout(syncCanvasSize, 120));
     const floorCanvas = document.createElement('canvas'); floorCanvas.width = WORLD_W; floorCanvas.height = WORLD_H;
@@ -1541,7 +1541,7 @@
       document.getElementById('hpFill').style.width = `${Math.min(100,(hp/mhp)*100)}%`;
       document.getElementById('hpText').textContent = hp;
       document.getElementById('hudStage').textContent = state.mode==='campaign' ? `С${state.selectedSector}` : `В${state.wave}`;
-      document.getElementById('hudLeft').textContent = boss ? 'БОСС' : (state.mode==='campaign' ? Math.max(0, stageTarget-stageKills) : state.kills);
+      document.getElementById('hudLeft').textContent = boss ? 'БОСС' : (state.mode==='campaign' ? Math.max(0, (stageTarget||0)-(stageKills||0)) : state.kills);
       document.getElementById('hudMoney').textContent = state.money + (state.screen==='playing'?state.runMoney:0);
       document.getElementById('menuMoney').textContent = state.money;
       document.getElementById('shopMoney').textContent = state.money;
