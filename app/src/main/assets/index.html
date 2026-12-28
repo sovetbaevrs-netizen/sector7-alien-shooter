@@ -18,7 +18,7 @@
     /* Game shell pinned to the whole physical screen */
     body.is-android .game-shell { position: fixed !important; inset: 0 !important; width: 100vw !important; max-width: 100vw !important; height: 100vh !important; height: 100dvh !important; margin: 0 !important; border-radius: 0 !important; border: none !important; box-shadow: none !important; z-index: 5; display: flex !important; flex-direction: column !important; }
     body.is-android .canvas-wrap { aspect-ratio: auto !important; flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; width: 100% !important; }
-    body.is-android .hud-bar { padding: 10px 12px !important; font-size: 13px !important; padding-top: max(10px, env(safe-area-inset-top)) !important; }
+    body.is-android .hud-bar { padding: 10px 12px !important; font-size: 13px !important; padding-top: max(10px, var(--safe-top)) !important; }
     body.is-android #weaponBar { padding-bottom: env(safe-area-inset-bottom); }
     body.is-android #weaponBar button { min-width: 84px !important; padding: 14px 8px !important; font-size: 13px !important; }
     body.is-android #gadgetBar { bottom: 14px !important; right: 12px !important; gap: 10px !important; }
@@ -62,7 +62,6 @@
           <div class="canvas-wrap relative w-full aspect-[4/5] bg-[#0a0f0d] overflow-hidden">
             <div id="objective" hidden></div>
             <div id="tools" hidden><button id="powerBtn"></button><button id="mineBtn"></button><button id="laserBtn"></button></div>
-            <div id="perks" hidden></div>
             <section id="hub" hidden><header><h2 id="hubTitle"></h2><button id="hubClose">✕</button></header><div id="hubContent"></div></section>
             <canvas id="gameCanvas" class="w-full h-full"></canvas>
             <!-- Mini Radar -->
@@ -144,7 +143,7 @@
               <button id="fpsBtn"><span data-i18n="fps"></span><b></b></button>
               <button id="vibrationBtn"><span data-i18n="vibration"></span><b></b></button>
               <button id="shakeBtn"></button><p id="controlHelp" data-i18n="help"></p>
-              <small>ROY 7 · 2.0.0</small>
+              <small>ROY 7 · 2.0.1</small>
             </section>
             <!-- 7-Day Daily Bonus Modal -->
             <div id="dailyOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
@@ -222,6 +221,7 @@
             <div id="pauseOverlay" class="hidden absolute inset-0 z-30 flex flex-col items-center justify-center p-5 glass pop-in">
               <div class="w-full max-w-[260px] bg-[#0e1512] border border-emerald-500/30 rounded-2xl p-4 text-center space-y-2 shadow-2xl">
                 <h3 class="text-lg font-extrabold text-lime-400" data-i18n="pause">ПАУЗА</h3>
+                <div id="activePerks" hidden></div>
                 <button id="resumeBtn" class="w-full py-2.5 rounded-xl bg-lime-500 text-slate-950 text-xs font-bold cursor-pointer" data-i18n="resume">Продолжить</button>
                 <button id="pauseHealAdBtn" class="w-full py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-bold cursor-pointer" data-i18n="heal">▶ 100% HP + 1 граната</button>
                 <button id="pauseExitBtn" class="w-full py-2 rounded-xl bg-white/10 border border-white/15 text-xs font-semibold cursor-pointer" data-i18n="toMenu">В меню</button>
@@ -862,16 +862,16 @@
       $('dashCdTxt').textContent='OK';
     }
     function useDash() {
-      if (state.screen !== 'playing' || state.paused || run.choice || dashCd > 0) return;
+      if (state.screen !== 'playing' || state.paused || dashCd > 0) return;
       dashCd = 165; player.invuln = 26; SFX.dash(); vibrate(20);
       const a = player.angle;
       burst(player.x, player.y, '#facc15', 8);
       for (let i = 0; i < 6; i++) { player.x += Math.cos(a) * 14; player.y += Math.sin(a) * 14; collideWalls(player, player.r); }
       rings.push({ x: player.x, y: player.y, r: 6, maxR: 34, life: 1, color: '#facc15' });
     }
-    function useGrenade() { if (state.screen!=='playing'||state.paused||run.choice||state.gear.grenades<=0) return; state.gear.grenades--; save(); explodeAt(player.x+Math.cos(player.angle)*75, player.y+Math.sin(player.angle)*75, 155, 165*dmgMultCalc()); updateHUD(); }
-    function useMedkit()  { if (state.screen!=='playing'||state.paused||run.choice||state.gear.medkits<=0||player.hp>=player.maxHp) return; state.gear.medkits--; save(); SFX.pickup(); player.hp=Math.min(player.maxHp, player.hp+55+(state.upgrades.med-1)*15); rings.push({x:player.x,y:player.y,r:8,maxR:48,life:1,color:'#34d399'}); updateHUD(); }
-    function useTurret()  { if (state.screen!=='playing'||state.paused||run.choice||state.gear.turrets<=0) return; state.gear.turrets--; save(); SFX.pickup(); turrets.push({x:player.x,y:player.y,angle:player.angle,fireCd:0,life:60*25}); updateHUD(); }
+    function useGrenade() { if (state.screen!=='playing'||state.paused||state.gear.grenades<=0) return; state.gear.grenades--; save(); explodeAt(player.x+Math.cos(player.angle)*75, player.y+Math.sin(player.angle)*75, 155, 165*dmgMultCalc()); updateHUD(); }
+    function useMedkit()  { if (state.screen!=='playing'||state.paused||state.gear.medkits<=0||player.hp>=player.maxHp) return; state.gear.medkits--; save(); SFX.pickup(); player.hp=Math.min(player.maxHp, player.hp+55+(state.upgrades.med-1)*15); rings.push({x:player.x,y:player.y,r:8,maxR:48,life:1,color:'#34d399'}); updateHUD(); }
+    function useTurret()  { if (state.screen!=='playing'||state.paused||state.gear.turrets<=0) return; state.gear.turrets--; save(); SFX.pickup(); turrets.push({x:player.x,y:player.y,angle:player.angle,fireCd:0,life:60*25}); updateHUD(); }
     function winSector() {
       if (state.screen!=='playing') return;
       state.screen='victory'; finalizeRun(); window.syncBanner();
@@ -927,7 +927,6 @@
       if (hitBlood > 0) hitBlood = Math.max(0, hitBlood - 0.025);
       if (flashLight) { flashLight.life -= 0.08; if (flashLight.life <= 0) flashLight = null; }
       if (state.screen !== 'playing' || state.paused || AdManager.activeAd) return;
-      if(run.choice)return;
       if(run.intro>0){run.intro--;return;}
       if(run.slow>0&&--run.slow%3)return;
       if (dashCd > 0) { dashCd--; document.getElementById('dashCdTxt').textContent = dashCd > 0 ? `${Math.ceil(dashCd/60)}` : 'OK'; }
@@ -1230,6 +1229,7 @@
         body.querySelectorAll('[data-ska]').forEach(el => el.onclick = () => { const s=SKINS.find(x=>x.id===el.dataset.ska); AdManager.showRewarded('skin_ad', s.name, ()=>{s.unlocked=true;state.skinId=s.id;save();renderShop();}); });
       }
       decorateShop();
+      fitShopHeader();
     }
     function openSupplyCrate() {
       AdManager.showRewarded('supply_crate', '📦 Сундук снабжения', () => {
@@ -1338,7 +1338,7 @@
       $('joyKnob').style.transform='translate(-50%,-50%)';
     }
     function toBase() {
-      fanfare.pause();run=null;$('tools').hidden=true;$('objective').hidden=true;$('perks').hidden=true;
+      fanfare.pause();run=null;$('tools').hidden=true;$('objective').hidden=true;
       clearTrial();
       resetInput();
       state.screen='menu'; state.paused=false;
@@ -1415,7 +1415,6 @@
     $('pauseExitBtn').onclick=toBase;
     window.handleBack=()=>{
       if(!$('hub').hidden){closeHub();return true;}
-      if(run?.choice)return true;
       for(const id of [...panels].reverse()) {
         if($(id).classList.contains('hidden')) continue;
         if(['wheelOverlay','medalsOverlay','dailyOverlay'].includes(id)) $(id).classList.add('hidden');
@@ -1475,7 +1474,13 @@
     document.getElementById('doubleMoneyBtn').onclick = () => AdManager.showRewarded('money_x2', 'x2 трофеи', () => { state.doubled=true; $('reviveBtn').classList.add('hidden'); state.money+=state.deathReward; save(); document.getElementById('doubleMoneyBtn').classList.add('hidden'); document.getElementById('goMoney').textContent=state.deathReward*2; updateHUD(); });
     document.getElementById('freeMinigunBtn').onclick = () => AdManager.showRewarded('starter_minigun', 'Миниган', () => { state.pendingMinigun=true;save(); });
     document.getElementById('freeCashBtn').onclick = () => AdManager.showRewarded('free_cash', '+$120', () => { state.money+=120; save(); updateHUD(); });
-    document.getElementById('pauseBtn').onclick = () => { if(state.screen==='playing'&&!run.choice){resetInput(); state.paused=!state.paused; if(state.paused) save(); document.getElementById('pauseOverlay').classList.toggle('hidden', !state.paused);} };
+    $('pauseBtn').onclick=()=>{
+      if(state.screen!=='playing')return;
+      resetInput();
+      state.paused=!state.paused;
+      if(state.paused){renderPausedPerks();save();}
+      $('pauseOverlay').classList.toggle('hidden',!state.paused);
+    };
     document.getElementById('resumeBtn').onclick = () => { state.paused=false; document.getElementById('pauseOverlay').classList.add('hidden'); };
     document.getElementById('pauseHealAdBtn').onclick = () => AdManager.showRewarded('pause_heal', '100% HP + 💣', () => { player.hp=player.maxHp; state.gear.grenades++; save(); updateHUD(); });
     const unlockAudio = () => { if (BGM.enabled) BGM.start(); };

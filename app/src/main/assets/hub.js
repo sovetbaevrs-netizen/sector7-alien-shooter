@@ -180,3 +180,25 @@ function setupHub(){
     el.onclick=e=>{if(e.detail===0)useTool(el.id);};
   });
 }
+
+// A centered camera can fit between the shop title and the wallet.
+// Fall back to the full safe inset for wide notches or missing bounds.
+let cameraBox = null;
+function fitShopHeader(){
+  const shop = $('shopOverlay');
+  if (!shop.offsetWidth) return;
+  const [title, wallet] = shop.firstElementChild.children;
+  const fits = cameraBox && cameraBox.top <= 46 &&
+    title.getBoundingClientRect().right + 6 <= cameraBox.left &&
+    wallet.getBoundingClientRect().left - 6 >= cameraBox.right;
+  shop.classList.toggle('camera-between', Boolean(fits));
+}
+window.setTopCutout = (top, left, right) => {
+  const scale = window.devicePixelRatio || 1;
+  document.documentElement.style.setProperty('--native-top', Math.ceil(top / scale) + 'px');
+  cameraBox = top > 0 && right > left ?
+    {top:top / scale, left:left / scale, right:right / scale} : null;
+  fitShopHeader();
+  syncCanvasSize();
+};
+window.addEventListener('resize', fitShopHeader);

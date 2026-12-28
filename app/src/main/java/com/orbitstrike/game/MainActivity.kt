@@ -2,9 +2,11 @@ package com.orbitstrike.game
 
 import android.annotation.SuppressLint
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.View
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.widget.LinearLayout
 import com.orbitstrike.ads.*
@@ -25,14 +27,42 @@ class MainActivity : AppCompatActivity() {
     private lateinit var bannerContainer: FrameLayout
     private var adManager: OrbitAdManager? = null
 
+    // Pass physical pixels to the WebView. Only controls need to avoid the camera.
+    private var topCutout = "0,0,0"
+    private fun syncCutout() {
+        game.evaluateJavascript("window.setTopCutout?.($topCutout)", null)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        val frame = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+        val frame = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(getColor(R.color.sector_dark))
+        }
         ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
             val cutout = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(cutout.left, cutout.top, cutout.right, cutout.bottom)
+            view.setPadding(cutout.left, 0, cutout.right, cutout.bottom)
+            val bounds = insets.displayCutout?.boundingRects
+                ?.filter { it.top < cutout.top && it.bottom > 0 }
+                ?.singleOrNull()
+            val left = (bounds?.left ?: 0) - cutout.left
+            val right = (bounds?.right ?: 0) - cutout.left
+            val next = "${cutout.top},$left,$right"
+            if (next != topCutout) {
+                topCutout = next
+                syncCutout()
+            }
             insets
         }
         game = WebView(this).apply {
@@ -46,6 +76,7 @@ class MainActivity : AppCompatActivity() {
                 mediaPlaybackRequiresUserGesture = false
             }
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) = syncCutout()
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
             }
         }

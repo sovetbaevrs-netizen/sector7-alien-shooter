@@ -11,14 +11,14 @@ android {
         applicationId = "com.orbitstrike.game"
         minSdk = 24
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "2.0.1"
         buildConfigField("boolean", "ADS_ENABLED", "false")
     }
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".test2"
+            applicationIdSuffix = providers.gradleProperty("royTestSuffix").orElse(".test2").get()
         }
         release {
             isMinifyEnabled = true

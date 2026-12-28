@@ -26,6 +26,27 @@ def test_menu(page):
     check(page, "state.money===120 && !$('notice').hidden")
     page.locator('#homeBtn').tap()
 
+def test_cutout(page):
+    # 720 × 1600 physical pixels with a 68 px high camera area.
+    page.evaluate("setTopCutout(68,316,404);openShopBtn.click()")
+    check(page, """() => {
+        const shop=$('shopOverlay'), close=$('closeShopBtn');
+        return shop.getBoundingClientRect().top===0 && close.getBoundingClientRect().top===12 &&
+            shop.classList.contains('camera-between') &&
+            $('bottomNav').getBoundingClientRect().bottom===innerHeight;
+    }""")
+    for bounds in ['68,0,124','68,118,602','68,0,0']:
+        page.evaluate('setTopCutout('+bounds+')')
+        check(page, """$('shopOverlay').getBoundingClientRect().top===0 &&
+            $('closeShopBtn').getBoundingClientRect().top===34""")
+    page.locator('#closeShopBtn').tap()
+    check(page, "$('menuOverlay').firstElementChild.getBoundingClientRect().top>=34")
+    page.evaluate('startGame()')
+    check(page, "$('pauseBtn').getBoundingClientRect().top>=34")
+    page.evaluate('toBase();setTopCutout(0,0,0);openShopBtn.click()')
+    check(page, "$('closeShopBtn').getBoundingClientRect().top===12")
+    page.locator('#closeShopBtn').tap()
+
 def test_inputs(page):
     page.locator('#playBtn').tap()
     check(page,"state.screen==='playing' && !$('bottomNav').checkVisibility()")
@@ -145,7 +166,6 @@ def test_runs(page):
               for(let i=0;i<10;i++){
                 if(boss?.id!==i)throw new Error('Rush '+i);
                 run.intro=0;boss.cd=1;update();draw();
-                if(run.choice)$('perks').querySelector('button').click();
                 boss.hp=0;update();run.slow=0;update();
               }
               if(!run.exit)return false;
@@ -156,10 +176,15 @@ def test_runs(page):
     }""")
     check(page,"""()=>{
         state.mode='campaign';startGame();
+        const x=player.x;
+        joy.active=true;joy.x=1;joy.y=0;
         run.points=70;update();const ticks=run.ticks;update();
-        const cards=$('perks').querySelectorAll('button');
-        if(cards.length!==3||run.ticks!==ticks||new Set([...cards].map(b=>b.textContent)).size!==3)return false;
-        cards[0].click();if(run.choice||run.perks.reduce((a,b)=>a+b)!==1)return false;
+        if(run.level!==2||run.ticks!==ticks+1||!joy.active||player.x<=x||state.paused)return false;
+        if($('perks')||run.perks.reduce((a,b)=>a+b)!==1)return false;
+        pauseBtn.click();
+        if(!state.paused||activePerks.hidden||activePerks.childElementCount!==1)return false;
+        resumeBtn.click();
+        if(state.paused)return false;
         meta.power=1;useTool('powerBtn');useTool('mineBtn');useTool('laserBtn');
         if(run.shield<3||run.traps.length!==2)return false;
         damageWall(WALLS.find(w=>w.kind==='cache'),100);
@@ -169,10 +194,14 @@ def test_runs(page):
         for(const s of spiders)s.delay=0;
         run.perks.fill(1);meta.drone=1;
         for(let i=0;i<100&&state.screen==='playing';i++){
-          update();if(run.choice)$('perks').querySelector('button').click();
+          update();
           if(i%20===0)draw();
         }
-        return run.shots>0;
+        if(!run.shots)return false;
+        run.perks.fill(4);run.perks[3]=3;
+        const shield=run.shield;
+        grantRandomPerk();grantRandomPerk();
+        return run.shield===shield+1&&run.perks.every(level=>level===4);
     }""")
     page.add_init_script("""window.runs=0;window.AndroidAds={
       setBannerVisible(){}, onRunFinished(){runs++},
@@ -190,12 +219,15 @@ if __name__=='__main__':
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'))
         errors=[]
-        for w,h in [(320,518),(360,590),(360,730),(412,835)]:
-            page=browser.new_page(viewport=dict(width=w,height=h),has_touch=True,is_mobile=True,locale='ru-RU',offline=True)
+        for w,h in [(320,518),(360,590),(360,730),(360,800),(412,835)]:
+            page=browser.new_page(viewport=dict(width=w,height=h),has_touch=True,is_mobile=True,locale='ru-RU',offline=True,
+                                  device_scale_factor=2 if h==800 else 1)
             page.set_default_timeout(4000)
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.on('request',lambda r:errors.append(r.url) if r.url.startswith('http') else None)
             test_menu(page)
+            if h==800:
+                test_cutout(page)
             if h==730:
                 test_inputs(page)
                 test_save(page)

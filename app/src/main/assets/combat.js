@@ -10,9 +10,9 @@ function newRun(){
   const {op,region,n,layout}=spec();
   run={op,region,n,layout,seed:state.mode==='daily'?layout:Math.floor(Math.random()*4294967296),
     ticks:0,combo:0,peak:0,until:0,mult:1,crits:0,hits:0,shots:0,taken:0,slow:0,freeze:0,
-    shield:0,charge:0,ice:0,ammo:90,points:0,level:1,perks:Array(10).fill(0),
+    shield:0,charge:0,ice:0,ammo:90,points:0,level:1,perks:Array(perks.length).fill(0),
     traps:[],fuses:[],hazards:[],numbers:[],rockets:[],drone:{...reactor},intro:0,
-    bosses:0,door:0,exit:false,core:400,secrets:0,secret:true,xp:0,choice:false,statsAdded:false,
+    bosses:0,door:0,exit:false,core:400,secrets:0,secret:true,xp:0,statsAdded:false,
     nodes:op==='scan'?[{x:90,y:540},{x:990,y:540},{x:540,y:960}]:[],
     doors:[{x:480,y:94,w:120,h:24,kind:'gate'}], marks:[],kills:0,boost:0};
   const sec=SECTORS[n-1];
@@ -22,7 +22,6 @@ function newRun(){
   bossesLeft=op==='hunt'?10:+(op==='boss');
   player.y=op==='guard'?605:540;
   if(op==='swarm') for(let i=0;i<220;i++)spawnSpider(undefined,undefined,8);
-  $('perks').hidden=true;
   $('tools').hidden=false;
   $('objective').hidden=false;
   $('tutorialToast').classList.add('hidden');
@@ -284,7 +283,7 @@ function updateTools(){
   $('mineBtn').textContent='✹ '+meta.mines;$('laserBtn').textContent='╳ '+meta.lasers;
 }
 function useTool(id){
-  if(!run||state.screen!=='playing'||state.paused||run.choice)return;
+  if(!run||state.screen!=='playing'||state.paused)return;
   if(id==='powerBtn'){
     if(run.charge>0)return;
     run.charge=720;
@@ -363,22 +362,28 @@ function kill(s,big=false){
   }
   updateHUD();
 }
-function offerPerk(){
-  const pool=perks.map((_,i)=>i).filter(i=>run.perks[i]<4);
-  if(pool.length<3)return;
-  run.choice=true;resetInput();$('perks').hidden=false;
-  $('perks').innerHTML=`<div class="pick"><small>LV. ${run.level}</small><h2>${tr('Выберите усиление|Күшейтуді таңдаңыз|Choose a perk')}</h2></div>`;
-  for(let k=0;k<3;k++){
-    const i=pool.splice(Math.floor(Math.random()*pool.length),1)[0],a=perks[i];
-    const el=document.createElement('button');
-    el.innerHTML=`<i>${a[0]}</i><span>${tr(a[1])}<small>${tr(a[2])}</small></span><b>+${run.perks[i]+1}</b>`;
-    el.onclick=()=>{
-      if(!run.choice)return;
-      run.perks[i]++;if(i===3)run.shield+=1;
-      run.choice=false;$('perks').hidden=true;SFX.reward();
-    };
-    $('perks').firstChild.append(el);
-  }
+function grantRandomPerk(){
+  const available=perks.map((_,i)=>i).filter(i=>run.perks[i]<4);
+  if(!available.length)return;
+  const index=available[Math.floor(Math.random()*available.length)];
+  run.perks[index]++;
+  if(index===3)run.shield++;
+}
+function renderPausedPerks(){
+  const list=$('activePerks');
+  list.replaceChildren();
+  run.perks.forEach((level,i)=>{
+    if(!level)return;
+    const [icon,name,effect]=perks[i];
+    const row=document.createElement('div');
+    row.textContent=icon+' '+tr(name)+' ×'+level;
+    const detail=document.createElement('small');
+    detail.textContent=tr(effect);
+    row.append(detail);
+    list.append(row);
+  });
+  list.hidden=!list.childElementCount;
+  list.scrollTop=0;
 }
 function beginExit(){
   if(run.exit)return;
@@ -474,7 +479,7 @@ function combatStep(){
   }
   const threshold=45+run.level*18;
   if(run.points>=threshold&&!run.intro&&!run.slow&&run.level<24&&!(run.op==='nest'&&!nests.length)){
-    run.points-=threshold;run.level++;offerPerk();
+    run.points-=threshold;run.level++;grantRandomPerk();combatHUD();
   }
 }
 function combatHUD(){
@@ -502,5 +507,5 @@ function finishReport(win){
   el.innerHTML=`<strong>${'★'.repeat(stars)}${win?'☆'.repeat(3-stars):''}</strong><div>${seconds}s · COMBO ${r.peak} · CRIT ${r.crits} · +${r.xp} XP</div>`;
   if(win&&state.sound){fanfare.currentTime=0;fanfare.play().catch(()=>SFX.reward());}
   $('tools').hidden=true;$('objective').hidden=true;$('tutorialToast').classList.add('hidden');
-  $('waveBanner').classList.add('hidden');$('perks').hidden=true;
+  $('waveBanner').classList.add('hidden');
 }
