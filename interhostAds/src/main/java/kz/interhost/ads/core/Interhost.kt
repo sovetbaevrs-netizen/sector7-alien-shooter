@@ -52,7 +52,7 @@ object Interhost {
     private val adapters=mutableMapOf<String,Adapter>()
     private val keys=mutableMapOf<String,ByteArray>()
     private var privacy:Privacy?=null
-    private var adult=false
+    private var policyReady=false
     private var premium=true
     private var google=false
     private var consentGeneration=0L
@@ -227,6 +227,13 @@ object Interhost {
             slot.optBoolean("enabled",true)&&slot.optString("mode")!="off"&&
             runCatching { Policy.matches(slot,country,version) }.getOrDefault(false)
     }
+    fun available(key:String,format:String):Boolean {
+        if(!placement(key,format))return false
+        val slot=config?.optJSONObject("placements")?.optJSONObject(key)?:return false
+        return runCatching { Policy.routes(slot,seed,key,now).first.any { net ->
+            allowed(net) && adapters[net]?.formats?.contains(slot.optString("format"))==true
+        } }.getOrDefault(false)
+    }
     fun reasons():String {
         val data=config?.optJSONObject("placements")
         val details=data?.keys()?.asSequence()?.take(12)?.map { k ->
@@ -235,7 +242,7 @@ object Interhost {
             val route=runCatching {Policy.routes(slot,seed,k,now).first.joinToString()}.getOrDefault("invalid")
             val reason=when{
                 !active()->"disabled"
-                !adult->"age"
+                !policyReady->"policy"
                 premium->"premium"
                 route.isBlank()->"off"
                 !allowed(route.substringBefore(","))->"consent"
@@ -279,7 +286,7 @@ object Interhost {
                 } finally {c.disconnect()}
             }.onFailure {main.post{
                 status=if(old==null)"config_error" else "offline_cache"
-                if(adult&&!premium)config?.optJSONObject("placements")?.let{slots->
+                if(policyReady&&!premium)config?.optJSONObject("placements")?.let{slots->
                     val slot=slots.keys().asSequence().firstOrNull()
                     if(slot!=null){
                         val net=slots.getJSONObject(slot).optJSONObject("units")?.keys()?.asSequence()?.firstOrNull()?:"house"
@@ -293,22 +300,22 @@ object Interhost {
     }
     private fun cancelAll(){running.values.toList().filterNot{it.fullscreen&&it.showing}.forEach{it.close()}}
     @JvmStatic fun setPremiumState(value:Boolean){ui();premium=value;if(value)cancelAll()}
-    @JvmStatic fun setPolicy(knownAdult:Boolean,yandexConsent:Boolean,houseConsent:Boolean,countryCode:String){
-        ui();cancelAll();consentGeneration++;adult=knownAdult;yandex=adult&&yandexConsent;house=adult&&houseConsent
-        if(!adult)google=false
+    @JvmStatic fun setPolicy(ready:Boolean,yandexAllowed:Boolean,houseConsent:Boolean,countryCode:String){
+        ui();cancelAll();consentGeneration++;policyReady=ready;yandex=policyReady&&yandexAllowed;house=policyReady&&houseConsent
+        if(!policyReady)google=false
         country=countryCode.takeIf{it.matches(Regex("[A-Z]{2}"))}?:""
     }
     @JvmStatic fun requestConsent(activity:Activity){ui();google=false;cancelAll();val generation=++consentGeneration
-        if(adult&&!premium)privacy?.request(activity){if(generation==consentGeneration){google=adult&&it;onConfigChanged?.invoke()}}}
+        if(policyReady&&!premium)privacy?.request(activity){if(generation==consentGeneration){google=policyReady&&it;onConfigChanged?.invoke()}}}
     @JvmStatic fun showPrivacyOptions(activity:Activity){ui();google=false;cancelAll();val generation=++consentGeneration
-        if(adult)privacy?.options(activity){if(generation==consentGeneration){google=adult&&it;onConfigChanged?.invoke()}}}
+        if(policyReady)privacy?.options(activity){if(generation==consentGeneration){google=policyReady&&it;onConfigChanged?.invoke()}}}
     @JvmStatic fun frequency():JSONObject {
         ui()
         return JSONObject(if(active())config?.optJSONObject("frequency")?.toString()?:"{}" else "{}")
     }
     @JvmStatic fun rewardEnabled(feature:String):Boolean {
         ui()
-        if(!active()||!adult||premium)return false
+        if(!active()||!policyReady||premium)return false
         val features=config?.optJSONArray("bonus")?:return false
         return (0 until features.length()).any{features.optString(it)==feature}
     }
@@ -330,7 +337,7 @@ object Interhost {
         start(activity as? LifecycleOwner,null,placement,setOf("rewarded","rewarded_interstitial"),callback)
     }
     @JvmStatic fun unbind(placement:String){ui();running[placement]?.takeUnless{it.showing&&it.fullscreen}?.close()}
-    private fun allowed(net:String)=adult&&!premium&&when(net){"admob"->google;"yandex"->yandex;"house"->house;else->false}
+    private fun allowed(net:String)=policyReady&&!premium&&when(net){"admob"->google;"yandex"->yandex;"house"->house;else->false}
     private fun active()=config?.let{it.getBoolean("enabled")&&!it.getBoolean("child_directed")&&it.getLong("expires_at")>now}==true
     @JvmStatic fun showVerifiedRewarded(activity:Activity,placement:String,reference:String,completed:RewardCallback){
         require(reference.matches(Regex("[A-Za-z0-9_-]{16,128}")))
@@ -345,6 +352,9 @@ object Interhost {
         val listener=if(format=="rewarded") RewardCallback {earned=true} else null
         if(!start(activity as? LifecycleOwner,null,key,setOf(format),listener,finished=finish))finish()
     }
+    fun prepareInterstitial(activity:Activity){
+        start(activity as? LifecycleOwner,null,"interstitial",setOf("interstitial"),null,preload=true)
+    }
     fun prepareOpen(activity:Activity){
         start(activity as? LifecycleOwner,null,"app_open",setOf("app_open"),null,preload=true)
     }
@@ -355,17 +365,26 @@ object Interhost {
         val limits=session.slot.optJSONObject("limits")?:JSONObject()
         val cap=config?.optJSONObject("fullscreen")?:JSONObject()
         val clock=SystemClock.elapsedRealtime()
-        if(!active()||!allowed(session.route.first())||
+        if(!active()||!allowed(session.loadedNetwork)||!session.attemptActive()||
             !Policy.canPresent(full,shows,last,clock,limits)||!Policy.canPresent(full,shows,last,clock,cap)||
             session.owner.get()?.lifecycle?.currentState!=Lifecycle.State.RESUMED)return
         full=true
         session.showing=true
         runCatching{ad.show()}.onFailure{session.close()}
     }
-    fun bound(key:String)=key in running
+    fun bound(key:String):Boolean {
+        val session=running[key]?:return false
+        if(session.preload && !session.showing && session.ad!=null && !session.attemptActive()){
+            session.close()
+            return false
+        }
+        return true
+    }
     private fun start(owner:LifecycleOwner?,box:ViewGroup?,k:String,formats:Set<String>,reward:RewardCallback?,reference:String?=null,finished:(()->Unit)?=null,preload:Boolean=false):Boolean {
         ui()
-        if(!adult||premium||!active()||owner==null||k in running)return false
+        if(!policyReady||premium||!active()||owner==null)return false
+        val prepared=running[k]
+        if(prepared!=null && (preload||k!="interstitial"||!prepared.preload||prepared.showing))return false
         val activity=owner as? Activity ?: box?.context as? Activity ?: return false
         if(!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)||activity.isFinishing||activity.isDestroyed)return false
         if(box!=null&&(!box.isShown||!box.isAttachedToWindow||box.width<=0||box.childCount!=0))return false
@@ -379,13 +398,22 @@ object Interhost {
             if(!Policy.canPresent(full,shows,last,clock,limits)||!Policy.canPresent(full,shows,last,clock,global))return false
         }
         val f=config?.optJSONObject("frequency")
-        if(f!=null&&format=="interstitial"){
+        if(f!=null&&format=="interstitial"&&!preload){
             if(SystemClock.elapsedRealtime()-startedAt<f.optInt("delay",0)*1000L||dayCount("interstitial")>=f.optInt("daily",50))return false
             val steps=(actions[k]?:0)+1
             actions[k]=steps
             if(steps<f.optInt("actions",1))return false
         }
         if(f!=null&&format.startsWith("rewarded")&&dayCount("rewarded")>=f.optInt("videos",50))return false
+        if(prepared!=null){
+            val readyAd=prepared.ad?:return false
+            if(prepared.owner.get()!==owner||!allowed(prepared.loadedNetwork)||!prepared.attemptActive())return false
+            prepared.finished=finished
+            full=true
+            prepared.showing=true
+            runCatching { readyAd.show() }.onFailure { prepared.close() }
+            return true
+        }
         val (route,variant)=runCatching{Policy.routes(slot,seed,k,now)}.getOrNull()?:return false
         val alternate=slot.optBoolean("alternate")&&slot.optString("mode")=="split"&&variant.isEmpty()&&
             slot.optJSONObject("weights")?.optInt("admob")==50&&slot.optJSONObject("weights")?.optInt("yandex")==50
@@ -409,11 +437,14 @@ object Interhost {
     }
     private class Session(val activity:WeakReference<Activity>,val owner:WeakReference<LifecycleOwner>,
         val box:WeakReference<ViewGroup?>,val fullscreen:Boolean,val k:String,val slot:JSONObject,val format:String,
-        val reward:RewardCallback?,val route:List<String>,val variant:String,val reference:String?,val finished:(()->Unit)?,val preload:Boolean):DefaultLifecycleObserver {
+        val reward:RewardCallback?,val route:List<String>,val variant:String,val reference:String?,var finished:(()->Unit)?,val preload:Boolean):DefaultLifecycleObserver {
         var attempt=Attempt()
         var ad:Ad?=null
         var cancel:(()->Unit)?=null
         var showing=false
+        var loadedNetwork=""
+        var loadedAt=0L
+        fun attemptActive() = !closed && SystemClock.elapsedRealtime()-loadedAt in 0L..3_300_000L
         var pendingTimeout:Runnable?=null
         private val detach=object:android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v:android.view.View){}
@@ -445,7 +476,7 @@ object Interhost {
             val listener=object:Events {
                 fun count(type:String){if(opted)metrics.count(k,net,type,version,variant)}
                 override fun valid()=!closed&&current===attempt&&active()&&
-                    Policy.eligible(adult,premium,allowed(net),
+                    Policy.eligible(policyReady,premium,allowed(net),
                         owner.get()?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED)==true,
                         config?.optLong("expires_at")?:0,now)&&
                     (fullscreen||box.get()?.isShown==true)
@@ -465,6 +496,8 @@ object Interhost {
                     }
                     pendingTimeout?.let{main.removeCallbacks(it)};pendingTimeout=null
                     count("loaded");this@Session.ad=ad
+                    loadedAt=SystemClock.elapsedRealtime()
+                    loadedNetwork=net
                     if(preload)return
                     showing=true
                     runCatching{ad.show()}.onFailure{count("load_failed");close()}

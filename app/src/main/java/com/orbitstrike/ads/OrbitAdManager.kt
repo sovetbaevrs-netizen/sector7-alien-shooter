@@ -1,15 +1,34 @@
 package com.orbitstrike.ads
 
-import android.app.AlertDialog
 import android.content.Context
 import android.os.SystemClock
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
-import com.orbitstrike.game.BuildConfig
+import com.google.android.gms.ads.AgeRestrictedTreatment
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.RequestConfiguration
 import com.yandex.mobile.ads.common.YandexAds
 import kz.interhost.ads.core.Interhost
 import java.util.Locale
+
+internal object AdPrivacy {
+    // Old releases stored the same value for a minor and an unspecified answer.
+    fun restricted(ctx: Context): Boolean {
+        val prefs = ctx.getSharedPreferences("orbit_ads_prefs", Context.MODE_PRIVATE)
+        return prefs.contains("adult") && !prefs.getBoolean("adult", false)
+    }
+
+    fun configure(ctx: Context) {
+        val limited = restricted(ctx)
+        val google = MobileAds.getRequestConfiguration().toBuilder()
+            .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_PG)
+        if (limited) google.setAgeRestrictedTreatment(AgeRestrictedTreatment.CHILD)
+        MobileAds.setRequestConfiguration(google.build())
+        YandexAds.setAgeRestricted(limited)
+        YandexAds.setUserConsent(false)
+    }
+}
 
 class OrbitAdManager(
     private val host: AppCompatActivity,
@@ -20,61 +39,69 @@ class OrbitAdManager(
     private val resumed get() = host.lifecycle.currentState == Lifecycle.State.RESUMED &&
         !host.isDestroyed && !host.isFinishing
     private var base = false
-    private var locale = "ru"
-    private var requesting = false
+    private var records = false
     private var policyApplied = false
-    private var popup: AlertDialog? = null
     private var stopped = 0L
     private val runs get() = prefs.getInt("runs_completed", 0)
+    private val retry = Runnable { refresh() }
 
     fun start() {
         Interhost.onConfigChanged = { banner.post { refresh() } }
         banner.addOnLayoutChangeListener { _, l, _, r, _, oldL, _, oldR, _ ->
             if (r-l != oldR-oldL && r>l) {
-                Interhost.unbind(BANNER)
+                clearInline()
                 banner.post { refresh() }
             }
         }
     }
 
-    fun menu(visible: Boolean, lang: String) {
-        locale = lang
+    private fun clearInline() {
+        Interhost.unbind(HOME)
+        Interhost.unbind(FEED)
+    }
+
+    fun menu(visible: Boolean, showRecords: Boolean) {
         base = visible
+        records = visible && showRecords
         if (!base) {
-            Interhost.unbind(BANNER)
+            clearInline()
             Interhost.unbind(OPEN)
-        } else refresh()
+        }
+        refresh()
     }
 
     private fun applyPolicy() {
         policyApplied = true
-        val adult = prefs.getBoolean("adult", false)
-        val yandex = adult && prefs.getBoolean("yandex", false)
-        Interhost.setPolicy(adult, yandex, false, Locale.getDefault().country)
-        if (adult && Interhost.enabled()) {
-            Interhost.requestConsent(host)
-            requesting = true
-        }
+        AdPrivacy.configure(host)
+        // Network availability is separate from consent to personal data processing.
+        Interhost.setPolicy(true, true, false, Locale.getDefault().country)
+        Interhost.requestConsent(host)
     }
 
     fun refresh() {
+        banner.removeCallbacks(retry)
         if (!resumed) return
-        if (base && Interhost.enabled()) {
-            if (!prefs.contains("adult")) {
-                if (popup == null) privacy(locale)
-                return
+        if (base && Interhost.enabled() && !policyApplied) applyPolicy()
+        if (base && banner.width>0 && Interhost.enabled()) {
+            val height = host.resources.configuration.screenHeightDp
+            val card = records && height >= 750 && Interhost.available(FEED,NATIVE)
+            if (card) {
+                Interhost.unbind(HOME)
+                if (!Interhost.bound(FEED)) Interhost.loadNative(host, banner, FEED)
+            } else {
+                Interhost.unbind(FEED)
+                if (height >= 600 && !Interhost.bound(HOME) && Interhost.available(HOME,BANNER))
+                    Interhost.bindBanner(host, banner, HOME)
             }
-            if (!policyApplied) applyPolicy()
-            if (banner.width > 0 && host.resources.configuration.screenHeightDp >= 600 &&
-                !Interhost.bound(BANNER) && Interhost.placement(BANNER, BANNER)) {
-                Interhost.bindBanner(host, banner, BANNER)
-            }
-            if (runs >= 2 && !Interhost.bound(OPEN) && Interhost.placement(OPEN, OPEN))
+            if (runs >= 2 && !Interhost.bound(OPEN) && Interhost.available(OPEN,OPEN))
                 Interhost.prepareOpen(host)
         }
-        val required = requesting && UmpConsentManager.required(host)
-        val enabled = prefs.getBoolean("adult",false) && Interhost.placement(REWARD,REWARD)
+        if (runs >= 1 && !Interhost.bound(INTER) && Interhost.available(INTER,INTER))
+            Interhost.prepareInterstitial(host)
+        val required = policyApplied && UmpConsentManager.required(host)
+        val enabled = Interhost.available(REWARD,REWARD)
         script("window.setAdOptions?.($required,$enabled)")
+        if (base && Interhost.enabled()) banner.postDelayed(retry,60_000L)
     }
 
     fun completed() {
@@ -100,41 +127,16 @@ class OrbitAdManager(
     fun resumed() {
         val background = stopped
         stopped = 0L
-        if (base && popup == null && runs >= 2 && background > 0 &&
+        if (base && runs >= 2 && background > 0 &&
             SystemClock.elapsedRealtime() - background >= 60_000) Interhost.resumeOpen()
         refresh()
     }
 
-    fun privacy(lang: String) {
-        if (!resumed || popup?.isShowing == true) return
-        fun t(ru: String, kk: String, en: String) = when(lang) { "ru" -> ru; "kk" -> kk; else -> en }
-        fun save(adult: Boolean, yandex: Boolean) {
-            if (!yandex && prefs.getBoolean("yandex", false)) YandexAds.setUserConsent(false)
-            prefs.edit().putBoolean("adult", adult).putBoolean("yandex", yandex).apply()
-            applyPolicy()
-            banner.post { refresh() }
-        }
-        val prompt = t("Возрастная группа", "Жас тобы", "Age group")
-        val choices = arrayOf(t("До 18 лет","18 жасқа дейін","Under 18"), "18+", t("Не указывать","Көрсетпеу","Prefer not to say"))
-        val builder = AlertDialog.Builder(host).setTitle(prompt)
-        if (BuildConfig.DEBUG) builder.setTitle(prompt + "\n" + Interhost.reasons())
-        popup = builder.setItems(choices) { _, index ->
-            if (index != 1) save(false, false)
-            else popup = AlertDialog.Builder(host)
-                .setTitle(t("Реклама Яндекса","Яндекс жарнамасы","Yandex ads"))
-                .setMessage(t("Разрешить Яндексу обрабатывать данные устройства для показа рекламы? Выбор можно изменить в настройках.",
-                    "Жарнама көрсету үшін Яндекске құрылғы деректерін өңдеуге рұқсат бересіз бе? Таңдауды баптаулардан өзгерте аласыз.",
-                    "Allow Yandex to process device data to show ads? You can change this in Settings."))
-                .setPositiveButton(t("Разрешить","Рұқсат ету","Allow")) { _, _ -> save(true,true) }
-                .setNegativeButton(t("Отказаться","Бас тарту","Decline")) { _, _ -> save(true,false) }
-                .setOnCancelListener { save(true,false) }.show()
-        }.setOnCancelListener { save(false,false) }.show()
-    }
-
     fun destroy() {
+        banner.removeCallbacks(retry)
         Interhost.onConfigChanged = null
-        Interhost.unbind(BANNER)
+        clearInline()
         Interhost.unbind(OPEN)
-        popup?.dismiss()
+        Interhost.unbind(INTER)
     }
 }

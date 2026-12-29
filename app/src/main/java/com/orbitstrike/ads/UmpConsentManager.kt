@@ -10,7 +10,8 @@ object UmpConsentManager : Privacy {
 
     override fun request(activity: Activity, onChange: (Boolean) -> Unit) {
         val info = UserMessagingPlatform.getConsentInformation(activity)
-        val params = ConsentRequestParameters.Builder().build()
+        val params = ConsentRequestParameters.Builder()
+            .setTagForUnderAgeOfConsent(AdPrivacy.restricted(activity)).build()
         info.requestConsentInfoUpdate(activity, params, {
             if (!activity.isDestroyed && !activity.isFinishing) {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {

@@ -150,12 +150,11 @@ class MainActivity : AppCompatActivity() {
         }
         @JavascriptInterface fun showRewarded(placement: String) = ui { adManager.reward() }
         @JavascriptInterface fun maybeShowInterstitial(placement: String) = ui { adManager.interstitial(placement) }
-        @JavascriptInterface fun setBannerVisible(visible: Boolean, lang: String) = ui {
+        @JavascriptInterface fun setBannerVisible(visible: Boolean, records: Boolean) = ui {
             if (visible) push.onFirstMenu()
-            adManager.menu(visible, lang)
+            adManager.menu(visible, records)
         }
         @JavascriptInterface fun onRunFinished() = ui { adManager.completed() }
-        @JavascriptInterface fun privacy(lang: String) = ui { adManager.privacy(lang) }
         @JavascriptInterface fun googlePrivacy() = ui {
             if (UmpConsentManager.required(this@MainActivity)) Interhost.showPrivacyOptions(this@MainActivity)
         }

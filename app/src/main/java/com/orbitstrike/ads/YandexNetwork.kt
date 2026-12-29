@@ -13,13 +13,13 @@ internal class YandexNetwork : Network("yandex") {
     override fun initialize(ctx: Context, done: () -> Unit) {
         YandexAds.setLocationTracking(false)
         YandexAds.setAppAdAnalyticsReporting(false)
-        YandexAds.setUserConsent(true)
         YandexAds.initialize(ctx) { done() }
     }
 
     override fun unit(r: Request): String? {
         if (!r.debug) return r.unit.takeIf { it.matches(Regex("R-M-[0-9]+-[0-9]+")) }
         return when (r.format) {
+            NATIVE -> "demo-native-app-yandex"
             INTER -> "demo-interstitial-yandex"
             REWARD -> "demo-rewarded-yandex"
             OPEN -> "demo-appopenad-yandex"
@@ -43,6 +43,7 @@ internal class YandexNetwork : Network("yandex") {
         val req = AdRequest.Builder(id).build()
         val listener = Listener(events)
         when (r.format) {
+            NATIVE -> return yandexCard(r, req)
             INTER -> {
                 val loader = InterstitialAdLoader(a)
                 loader.loadAd(req, object : InterstitialAdLoadListener {

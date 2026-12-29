@@ -5,8 +5,8 @@ import com.google.crypto.tink.subtle.Ed25519Verify
 import java.security.MessageDigest
 
 object Policy {
-    fun eligible(adult:Boolean,premium:Boolean,consent:Boolean,foreground:Boolean,expiresAt:Long,now:Long)=
-        adult&&!premium&&consent&&foreground&&expiresAt>now
+    fun eligible(policyReady:Boolean,premium:Boolean,consent:Boolean,foreground:Boolean,expiresAt:Long,now:Long)=
+        policyReady&&!premium&&consent&&foreground&&expiresAt>now
 
     fun canPresent(busy:Boolean,shows:Int,last:Long,nowMs:Long,limits:JSONObject):Boolean {
         val cap=limits.optInt("max_per_session",3).coerceIn(1,3)

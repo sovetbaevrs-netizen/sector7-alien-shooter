@@ -204,13 +204,26 @@ def test_runs(page):
         return run.shield===shield+1&&run.perks.every(level=>level===4);
     }""")
     page.add_init_script("""window.runs=0;window.AndroidAds={
-      setBannerVisible(){}, onRunFinished(){runs++},
+      setBannerVisible(visible,records){window.slot=visible?(records?"native_feed":"banner_home"):"off"}, onRunFinished(){runs++},
       maybeShowInterstitial(){window.__onInterstitialClosed()},
       showRewarded(){window.__onAdRewardEarned()}
     }""")
     page.reload()
+    page.wait_for_selector('#splash',state='detached')
     check(page,"""()=>{
-      state.mode='campaign';startGame();player.invuln=0;hurtPlayer(999);
+      if(slot!=='banner_home'||document.getElementById('privacyAdsBtn'))return false;
+      openLeadersBtn.click();if(slot!=='native_feed')return false;
+      settingsBtn.click();if(slot!=='off'||!googleConsentBtn.hidden)return false;
+      homeBtn.click();if(slot!=='banner_home')return false;
+      let paid=0;
+      setAdOptions(false,true);
+      AdManager.showRewarded('free_cash','test',()=>paid++);
+      __onAdRewardEarned();
+      if(paid!==1||AdManager.activeAd)return false;
+      setAdOptions(false,false);
+      if(!document.body.classList.contains('no-video'))return false;
+      setAdOptions(false,true);
+      state.mode='campaign';startGame();if(slot!=='off')return false;player.invuln=0;hurtPlayer(999);
       reviveBtn.click();player.invuln=0;hurtPlayer(999);restartBtn.click();
       winSector();vicNextBtn.click();return runs===2;
     }""")

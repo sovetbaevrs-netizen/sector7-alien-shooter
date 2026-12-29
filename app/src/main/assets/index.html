@@ -144,9 +144,8 @@
               <button id="vibrationBtn"><span data-i18n="vibration"></span><b></b></button>
               <button id="shakeBtn"></button><p id="controlHelp" data-i18n="help"></p>
               <button id="pushBtn" hidden><span data-i18n="notifications"></span><b></b></button>
-              <button id="privacyAdsBtn" hidden data-i18n="privacyAds"></button>
               <button id="googleConsentBtn" hidden data-i18n="googleConsent"></button>
-              <small>ROY 7 · 2.1.1</small>
+              <small>ROY 7 · 2.1.2</small>
             </section>
             <!-- 7-Day Daily Bonus Modal -->
             <div id="dailyOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
@@ -514,8 +513,6 @@
       $('pushBtn').hidden=key==='hidden';
       if(key!=='hidden')$('pushBtn').querySelector('b').textContent=t(key);
     };
-    $('privacyAdsBtn').hidden=!window.AndroidAds?.privacy;
-    $('privacyAdsBtn').onclick=()=>window.AndroidAds.privacy(state.lang);
     $('googleConsentBtn').onclick=()=>window.AndroidAds.googlePrivacy();
     $('pushBtn').onclick=()=>window.AndroidAds.pushToggle(state.lang);
     let pendingRew = null, pendingInt = null;
@@ -547,7 +544,7 @@
         try { window.AndroidAds.maybeShowInterstitial(state.screen); } catch { window.__onInterstitialClosed(); }
       }
     };
-    window.syncBanner = () => window.AndroidAds?.setBannerVisible(splashDone && state.screen==='menu' && $('settingsOverlay').classList.contains('hidden'),state.lang);
+    window.syncBanner = () => window.AndroidAds?.setBannerVisible(splashDone && state.screen==='menu' && $('settingsOverlay').classList.contains('hidden'),!$('leadersOverlay').classList.contains('hidden'));
     // Campaign, armory and rewards
     const WORLD_W = 1080, WORLD_H = 1080; let VW = 440, VH = 550;
     const OUTER_WALLS = [

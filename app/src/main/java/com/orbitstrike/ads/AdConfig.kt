@@ -9,6 +9,9 @@ import android.widget.FrameLayout
 import kz.interhost.ads.core.*
 
 internal const val BANNER = "banner"
+internal const val HOME = "banner_home"
+internal const val NATIVE = "native"
+internal const val FEED = "native_feed"
 internal const val REWARD = "rewarded"
 internal const val INTER = "interstitial"
 internal const val OPEN = "app_open"
@@ -28,14 +31,14 @@ internal class Creative(
 internal fun Request.attach(view: View) {
     val parent = requireNotNull(container)
     val margin = (12 * view.resources.displayMetrics.density).toInt()
-    parent.addView(view, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER_HORIZONTAL).apply { topMargin = margin })
+    parent.addView(view, FrameLayout.LayoutParams(if (format == NATIVE) -1 else -2, -2, Gravity.CENTER_HORIZONTAL).apply { topMargin = margin })
 }
 
 internal val Request.widthDp: Int get() = (requireNotNull(container).width / activity.resources.displayMetrics.density).toInt()
 
 // Initialization happens on the first route allowed by both Ads Center and the user.
 internal abstract class Network(override val provider: String) : Adapter {
-    override val formats = setOf(BANNER, "adaptive_banner", REWARD, INTER, OPEN)
+    override val formats = setOf(BANNER, "adaptive_banner", NATIVE, REWARD, INTER, OPEN)
     private var ready = false
     private val waiting = mutableSetOf<() -> Unit>()
     private var initializing = false

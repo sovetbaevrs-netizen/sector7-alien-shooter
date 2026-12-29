@@ -19,6 +19,7 @@ internal class GoogleNetwork : Network("admob") {
         if (app.isNotBlank() && app != "ca-app-pub-4389180719495550~9577225546") return null
         if (!r.debug) return r.unit.takeIf { it.matches(Regex("ca-app-pub-4389180719495550/[0-9]{10}")) }
         val demo = when (r.format) {
+            NATIVE -> "2247696110"
             INTER -> "1033173712"
             REWARD -> "5224354917"
             OPEN -> "9257395921"
@@ -39,6 +40,7 @@ internal class GoogleNetwork : Network("admob") {
             override fun onAdFailedToShowFullScreenContent(e: AdError) = events.event("load_failed")
         }
         when (r.format) {
+            NATIVE -> return googleCard(r, id, req)
             INTER -> InterstitialAd.load(a, id, req, object : InterstitialAdLoadCallback() {
                 override fun onAdFailedToLoad(e: LoadAdError) = failed(e)
                 override fun onAdLoaded(ad: InterstitialAd) {
