@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.google.android.gms.tasks.Tasks
-import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.messaging.FirebaseMessaging
 import org.json.JSONArray
 import org.json.JSONObject
@@ -19,9 +18,7 @@ class PushWorker(private val ctx: Context, params: WorkerParameters) : Worker(ct
     private fun body() = JSONObject().put("app_id",Push.ID).put("package_name",Push.PACKAGE)
     private fun tokenBody(token: String) = body().put("fcm_token",token)
     private fun post(action:String, data: JSONObject): JSONObject {
-        // The production endpoint authenticates the installation before adding the server key.
-        val endpoint = if (BuildConfig.DEBUG) "api/v1/push/mobile/" else "roy7/push/"
-        val connection = URL("https://ads.24test.kz/$endpoint$action").openConnection() as HttpsURLConnection
+        val connection = URL(PushPolicy.url(action)).openConnection() as HttpsURLConnection
         try {
             connection.apply {
                 requestMethod="POST"
@@ -30,11 +27,7 @@ class PushWorker(private val ctx: Context, params: WorkerParameters) : Worker(ct
                 readTimeout=10000
                 doOutput=true
                 setRequestProperty("Content-Type","application/json")
-                if (BuildConfig.DEBUG) setRequestProperty("X-App-Key",requireNotNull(PushStore.read(ctx,"testKey")))
-                else {
-                    val token = Tasks.await(FirebaseAppCheck.getInstance().getAppCheckToken(false),25,TimeUnit.SECONDS)
-                    setRequestProperty("X-Firebase-AppCheck",token.token)
-                }
+                setRequestProperty("X-App-Key",BuildConfig.ROY7_PUSH_APP_KEY)
                 outputStream.use { it.write(data.toString().toByteArray()) }
             }
             val status=connection.responseCode
@@ -50,7 +43,11 @@ class PushWorker(private val ctx: Context, params: WorkerParameters) : Worker(ct
     // The mobile API still requires the FCM registration token for refresh and opt-out.
     @Suppress("DEPRECATION")
     private fun synchronize() {
-        post("config",body().put("known_version",0))
+        val config = post("config",body().put("known_version",0)).optJSONObject("config")
+        if (config != null) {
+            require(!config.optBoolean("app_check_required",false))
+            require(config.optBoolean("push_enabled",true))
+        }
         val old = PushStore.read(ctx,"token")
         val pending = PushStore.read(ctx,"pendingToken")
         if (!Push.requested(ctx)) {

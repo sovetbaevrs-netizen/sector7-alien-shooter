@@ -4,7 +4,6 @@ const labels = {
   privacyAds:['Реклама и конфиденциальность','Жарнама және құпиялық','Ads and privacy'],
   googleConsent:['Настройки согласия Google','Google келісім баптаулары','Google privacy options'],
   notifications:['Уведомления об обновлениях','Жаңарту хабарламалары','Update notifications'],
-  pushKey:['Настроить','Баптау','Set up'],
   pending:['Ожидание','Күту','Pending'],
   pushError:['Ошибка','Қате','Error'],
   pushBlocked:['Недоступно','Қолжетімсіз','Unavailable'],
