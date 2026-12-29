@@ -81,3 +81,21 @@ body:not(.battle) #hub{padding-top:max(15px,var(--safe-top))}
 @media(max-height:620px){.panel{padding-top:max(12px,var(--safe-top))}}
 body.no-video :is(#freeCashBtn,#freeMinigunBtn,#openCrateBtn,#shopCrateBtn,#claimDailyX2Btn,#spinAdBtn,#pauseHealAdBtn,#vicDoubleBtn,#reviveBtn,#doubleMoneyBtn,[data-buyad],[data-ammoad],[data-upad],[data-gad],[data-ska]){display:none!important}
 #pushBtn{gap:8px}
+
+/* The stock is outside the combat HUD. Keep both actions reachable on small screens. */
+.lifeRow{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:5px 9px;min-height:39px;border-radius:13px;border:1px solid #b0d2c121;background:#0d1e1bd9;font-size:12px;font-variant-numeric:tabular-nums}
+#baseLives{margin-top:9px;position:relative}
+.lifeStock,.hearts{display:flex;align-items:center;gap:6px}
+.lifeStock b{font-weight:800;color:#fff}
+.hearts{gap:2px}
+.hearts svg{width:16px;height:16px;fill:#30413d}
+.hearts svg.filled{fill:#ff5774;filter:drop-shadow(0 0 4px #ff315442)}
+.lifeClock{color:#b2c8bf;font-weight:600;white-space:nowrap}
+.emptyStock .lifeClock{color:#ffd29d}
+.emptyStock .lifeStock b{color:#ff8395}
+.lifeAd{font-size:12px;font-weight:750;color:#d5ff70;background:#273e20;border:1px solid #a6de3b59;border-radius:9px;min-height:36px;padding:5px 10px;margin-left:auto}
+.lifeAd[hidden],body.no-video .lifeAd{display:none!important}
+#playBtn:disabled,#restartBtn:disabled{background:#22332e;color:#b2c6bf;opacity:1;box-shadow:none;cursor:default}
+@media(max-width:365px){.lifeRow{gap:6px;font-size:11px;padding:4px 6px}.lifeAd{font-size:11px;padding:5px 6px}.hearts svg{width:13px;height:13px}}
+@media(max-width:355px){#lossLives .lifeAd{flex-basis:100%}}
+@media(max-height:650px){#baseLives{margin-top:5px}.lifeRow{min-height:30px}#menuOverlay{gap:5px}#menuOverlay .brand h1{font-size:39px}#plot{margin-top:4px}#mission{margin-top:5px}}

@@ -12,12 +12,13 @@ def test_menu(page):
     page.goto(URL)
     page.wait_for_selector('#splash',state='hidden')
     check(page, "document.title==='ROY 7' && !HAS_ANDROID")
+    check(page,"lifeBank.count===5 && $('baseLives').querySelector('.lifeAd').hidden")
     for name in ['settingsBtn','openShopBtn','bonusBtn','openLeadersBtn','homeBtn']:
         page.locator('#'+name).tap()
         check(page, f"document.querySelector('#bottomNav [aria-current]').id==='{name}'")
     for lang in ['ru','kk','en']:
         page.evaluate("lang=>{state.lang=lang;applyLang();renderSectorPicker();}",lang)
-        check(page, """[...document.querySelectorAll('#bottomNav button,#menuOverlay button')].every(b=>{
+        check(page, """[...document.querySelectorAll('#bottomNav button,#menuOverlay button:not([hidden])')].every(b=>{
           const r=b.getBoundingClientRect();
           return b.scrollWidth<=b.clientWidth+1 && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
         })""")
@@ -25,6 +26,54 @@ def test_menu(page):
     page.locator('#freeCashBtn').tap()
     check(page, "state.money===120 && !$('notice').hidden")
     page.locator('#homeBtn').tap()
+
+def test_lives(page):
+    page.add_init_script("""window.fakeTime=1800000000000;Date.now=()=>fakeTime;
+        window.AndroidAds={setBannerVisible(){},onRunFinished(){},
+          showRewarded(key){window.lastVideo=key},
+          maybeShowInterstitial(){__onInterstitialClosed()}};
+        window.loseRun=()=>{run.shield=0;player.invuln=0;hurtPlayer(999);hurtPlayer(999)};""")
+    page.reload()
+    page.wait_for_selector('#splash',state='detached')
+    check(page,"""()=>{
+        setAdOptions(false,true);
+        startGame();winSector();toBase();
+        if(lifeBank.count!==5)return false;
+        for(let i=4;i>=0;i--){
+            startGame();loseRun();
+            if(state.screen!=='gameover'||lifeBank.count!==i||!reviveBtn.checkVisibility())return false;
+            if(i)menuBtn.click();
+        }
+        return restartBtn.disabled&&playBtn.disabled&&$('lossLives').querySelector('.lifeAd').checkVisibility();
+    }""")
+    page.locator('#lossLives .lifeAd').tap()
+    check(page,"lastVideo==='refill_lives' && AdManager.activeAd && lifeBank.count===0")
+    page.evaluate("__onAdRewardCancelled();__onAdRewardEarned();menuBtn.click();startGame();openShopBtn.click();shopPlayBtn.click()")
+    check(page,"state.screen==='menu' && lifeBank.count===0 && !AdManager.activeAd && $('homeBtn').hasAttribute('aria-current')")
+    page.reload()
+    page.wait_for_selector('#splash',state='detached')
+    check(page,"playBtn.disabled && lifeBank.count===0 && !$('baseLives').querySelector('.lifeAd').checkVisibility()")
+    page.evaluate("fakeTime+=899999;renderLives()")
+    check(page,"lifeBank.count===0 && lifeBank.remaining()==='00:01'")
+    page.evaluate("fakeTime++;renderLives()")
+    check(page,"lifeBank.count===1 && !playBtn.disabled")
+    page.evaluate("backgroundGame();fakeTime+=1830000;foregroundGame()")
+    check(page,"lifeBank.count===3 && lifeBank.remaining()==='14:30'")
+    page.evaluate('setAdOptions(false,true)')
+    page.locator('#baseLives .lifeAd').tap()
+    page.evaluate('__onAdRewardEarned()')
+    check(page,"lifeBank.count===5 && lifeBank.snapshot().nextAt===0 && $('baseLives').querySelector('.lifeAd').hidden")
+    page.evaluate("startGame();loseRun();__onAdRewardEarned()")
+    check(page,"lifeBank.count===4")
+    page.locator('#reviveBtn').tap()
+    page.evaluate("__onAdRewardEarned()")
+    check(page,"lastVideo==='revive' && state.screen==='playing' && lifeBank.count===5")
+    page.evaluate("loseRun()")
+    check(page,"!reviveBtn.checkVisibility() && lifeBank.count===4")
+    page.evaluate("menuBtn.click();startGame();pauseBtn.click();pauseExitBtn.click()")
+    check(page,"lifeBank.count===4 && state.screen==='menu'")
+    page.evaluate("fakeTime+=86400000;renderLives()")
+    check(page,"lifeBank.count===5 && lifeBank.snapshot().nextAt===0")
 
 def test_cutout(page):
     # 720 × 1600 physical pixels with a 68 px high camera area.
@@ -239,6 +288,8 @@ if __name__=='__main__':
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.on('request',lambda r:errors.append(r.url) if r.url.startswith('http') else None)
             test_menu(page)
+            if h==590:
+                test_lives(page)
             if h==800:
                 test_cutout(page)
             if h==730:

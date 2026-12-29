@@ -104,11 +104,14 @@
             </div>
             <!-- Menu Overlay -->
             <div id="menuOverlay" class="absolute inset-0 flex flex-col items-center justify-between p-3.5 text-center bg-gradient-to-b from-[#070b09]/75 via-[#070b09]/55 to-[#070b09]/95">
+              <div class="w-full">
               <div class="w-full flex items-center justify-between text-xs">
                 <div class="px-2.5 py-1 rounded-full bg-black/65 border border-lime-500/30 font-semibold">
                   <span id="titleRank"></span> <b class="text-lime-400" id="menuRank">1</b> · <span class="text-slate-400" id="menuXpTxt">0/100 XP</span>
                 </div>
                 <b class="text-amber-300">$<span id="menuMoney">0</span></b>
+              </div>
+              <div id="baseLives" class="lifeRow"></div>
               </div>
               <div class="brand"><h1>ROY <em>7</em></h1><span id="mission"></span><p id="plot"></p></div>
               <div class="w-full space-y-2.5 pb-1">
@@ -119,7 +122,8 @@
                 </div>
                 <button id="mapBtn" data-hub="missions"></button><div id="sectorPicker" class="grid grid-cols-5 gap-2 text-sm"></div>
                 <p id="orders"></p><button id="playBtn" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-lime-500 to-emerald-500 text-slate-950 font-black text-base shadow-[0_0_24px_rgba(132,204,22,0.4)] cursor-pointer active:scale-[0.98]">
-                  <span data-i18n="play">В БОЙ</span> (<span id="playSectorNum">С1</span>)
+                  <span id="playMission"><span data-i18n="play">В БОЙ</span> (<span id="playSectorNum">С1</span>)</span>
+                  <span id="playLabel" data-i18n="emptyLives" hidden></span>
                 </button>
               </div>
             </div>
@@ -145,7 +149,7 @@
               <button id="shakeBtn"></button><p id="controlHelp" data-i18n="help"></p>
               <button id="pushBtn" hidden><span data-i18n="notifications"></span><b></b></button>
               <button id="googleConsentBtn" hidden data-i18n="googleConsent"></button>
-              <small>ROY 7 · 2.1.2</small>
+              <small>ROY 7 · 2.1.3</small>
             </section>
             <!-- 7-Day Daily Bonus Modal -->
             <div id="dailyOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
@@ -252,6 +256,7 @@
                   <p class="text-3xl font-black tabular-nums mt-0.5 text-white" id="goKills">0</p>
                   <p class="text-xs text-slate-300 mt-1">☠ · $<b class="text-amber-400 tabular-nums" id="goMoney">0</b></p>
                 </div>
+                <div id="lossLives" class="lifeRow"></div>
                 <div class="space-y-2">
                   <button id="reviveBtn" class="w-full py-2.5 rounded-xl bg-emerald-500 text-slate-950 font-extrabold text-xs cursor-pointer" data-i18n="revive">▶ Второе дыхание + 100% HP</button>
                   <button id="doubleMoneyBtn" class="w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">▶ x2 ($<span id="goMoneyX2">0</span>)</button>
@@ -278,6 +283,7 @@
     </div>
   </div>
   <script src="locale.js"></script>
+  <script src="lives.js"></script>
   <script src="operations.js"></script>
   <script src="combat.js"></script>
   <script src="scene.js"></script>
@@ -298,6 +304,7 @@
       document.documentElement.lang = state.lang;
       document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.dataset.i18n));
       renderSettings();
+      renderLives();
     }
     // SFX
     const SFX = {
@@ -631,6 +638,7 @@
             typeof v === typeof state[k] && (typeof v !== 'number' || Number.isSafeInteger(v) && v>=0)) state[k]=v;
 
       }
+      lifeBank.load(d.lifeStock);
       meta=readMeta(d);
       for (const group of ['upgrades','gear','stats']) {
         for (const k in state[group]) {
@@ -661,7 +669,7 @@
     function save() {
       clearTimeout(saveTimer);
       saveTimer=null;
-      const data={roy2:meta,upgrades:state.upgrades,gear:state.gear,stats:state.stats,ammo:{},
+      const data={lifeStock:lifeBank.snapshot(),roy2:meta,upgrades:state.upgrades,gear:state.gear,stats:state.stats,ammo:{},
         unlockedWeapons:WEAPONS.filter(w=>w.unlocked && !(w.id==='minigun' && temporaryMinigun)).map(w=>w.id),
         unlockedSkins:SKINS.filter(s=>s.unlocked).map(s=>s.id)};
       for (const k of permanent) data[k]=state[k];
@@ -862,6 +870,7 @@
       renderWeaponBar(); updateHUD();
     }
     function startGame() {
+      if (!canStartRun()) return;
       SFX.init(); state.screen = 'playing'; state.paused = false;
       $('notice').hidden=true;
       finishedRun=false;
@@ -923,7 +932,7 @@
       player.hp -= dmg; player.invuln = 30; shake = 9; hitBlood = 0.85; SFX.hurt(); vibrate(35);
       splatter(player.x, player.y, '#991b1b', 4, false); updateHUD();
       if (player.hp <= 0) {
-        state.screen='gameover'; window.syncBanner(); if(state.revived) finalizeRun();
+        state.screen='gameover'; lifeBank.lose(); renderLives(); window.syncBanner(); if(state.revived) finalizeRun();
         finishReport(false);
         ['bossHud','pauseBtn','pauseOverlay','radarWrap','gadgetBar','joystick'].forEach(id => document.getElementById(id).classList.add('hidden'));
         if (state.kills > state.bestKills) state.bestKills = state.kills;
@@ -931,7 +940,7 @@
         document.getElementById('goKills').textContent = state.kills;
         $('goMoney').textContent=state.deathReward;
         $('goMoneyX2').textContent=state.deathReward*2;
-        document.getElementById('reviveBtn').classList.toggle('hidden', state.revived || run.failed);
+        document.getElementById('reviveBtn').classList.toggle('hidden', state.revived || !!run.failed);
         document.getElementById('doubleMoneyBtn').classList.toggle('hidden', state.doubled || state.runMoney <= 0);
         document.getElementById('gameOverOverlay').classList.remove('hidden'); updateHUD();
       }
@@ -1359,7 +1368,7 @@
       fanfare.pause();run=null;$('tools').hidden=true;$('objective').hidden=true;
       clearTrial();
       resetInput();
-      state.screen='menu'; state.paused=false;
+      state.screen='menu'; state.paused=false; renderLives();
       for (const id of ['gameOverOverlay','victoryOverlay','pauseOverlay','pauseBtn','bossHud','radarWrap','gadgetBar','joystick','tutorialToast','waveBanner']) $(id).classList.add('hidden');
       $('menuOverlay').classList.remove('hidden');
       openPanel(null,'homeBtn');
@@ -1371,6 +1380,7 @@
       renderSectorPicker(); updateHUD(); save();
     }
     function finishAndGo(fn) {
+      if (fn===startGame && !canStartRun()) return;
       finalizeRun();
       if(fn===toBase)return toBase();
       AdManager.maybeShowInt(fn);
@@ -1424,6 +1434,7 @@
     };
     $('playBtn').onclick=startGame;
     $('shopPlayBtn').onclick=()=>{
+      if (state.screen==='menu' && !canStartRun()) { $('homeBtn').click(); return; }
       closePanels();
       if(state.screen==='gameover') finishAndGo(startGame);
       else if(state.screen==='victory') finishAndGo(nextSector);
@@ -1457,6 +1468,7 @@
     };
     window.foregroundGame=()=>{
       inBackground=false;
+      renderLives();
       if(!document.hidden) SFX.ctx?.resume();
       window.syncBanner();
     };
@@ -1491,7 +1503,10 @@
     document.getElementById('openMedalsBtn').onclick = renderMedals;
     document.getElementById('closeMedalsBtn').onclick = () => document.getElementById('medalsOverlay').classList.add('hidden');
     document.getElementById('vicDoubleBtn').onclick = () => AdManager.showRewarded('vic_x2', 'x2 награда', () => { state.money+=state.lastVicReward; save(); document.getElementById('vicReward').textContent=state.lastVicReward*2; document.getElementById('vicDoubleBtn').classList.add('hidden'); updateHUD(); });
-    document.getElementById('reviveBtn').onclick = () => AdManager.showRewarded('revive', 'Второе дыхание', () => { state.revived=true; state.money-=state.deathReward; state.leaders=previousLeaders; save(); state.screen='playing'; state.paused=false; window.syncBanner(); document.getElementById('gameOverOverlay').classList.add('hidden'); ['pauseBtn','radarWrap','gadgetBar','joystick'].forEach(i=>document.getElementById(i).classList.remove('hidden')); initRun(true); });
+    document.getElementById('reviveBtn').onclick = () => AdManager.showRewarded('revive', 'Второе дыхание', () => {
+      if (state.screen!=='gameover'||state.revived||finishedRun||run.failed||state.doubled) return;
+      lifeBank.restore(1); renderLives();
+      state.revived=true; state.money-=state.deathReward; state.leaders=previousLeaders; save(); state.screen='playing'; state.paused=false; window.syncBanner(); document.getElementById('gameOverOverlay').classList.add('hidden'); ['pauseBtn','radarWrap','gadgetBar','joystick'].forEach(i=>document.getElementById(i).classList.remove('hidden')); initRun(true); });
     document.getElementById('doubleMoneyBtn').onclick = () => AdManager.showRewarded('money_x2', 'x2 трофеи', () => { state.doubled=true; $('reviveBtn').classList.add('hidden'); state.money+=state.deathReward; save(); document.getElementById('doubleMoneyBtn').classList.add('hidden'); document.getElementById('goMoney').textContent=state.deathReward*2; updateHUD(); });
     document.getElementById('freeMinigunBtn').onclick = () => AdManager.showRewarded('starter_minigun', 'Миниган', () => { state.pendingMinigun=true;save(); });
     document.getElementById('freeCashBtn').onclick = () => AdManager.showRewarded('free_cash', '+$120', () => { state.money+=120; save(); updateHUD(); });
@@ -1553,7 +1568,7 @@
     cam = { x:player.x-VW/2, y:player.y-VH/2 };
     bullets=[]; acidOrbs=[]; spiders=[]; pickups=[]; shells=[]; particles=[]; rings=[]; rails=[]; turrets=[]; boss=null;
     shake=0; muzzleFlash=0; recoil=0; flashLight=null; hitBlood=0; dashCd=0; blackoutTimer=0; swarmTimer=0; eventCd=780; hbTimer=0; screechCd=420; time=0;
-    applyLang(); renderSectorPicker(); renderWeaponBar(); updateHUD();
+    setupLives(); applyLang(); renderSectorPicker(); renderWeaponBar(); updateHUD();
     openPanel(null,'homeBtn');
     setTimeout(()=>{ $('splash').remove(); splashDone=true; window.syncBanner(); },1250);
     window.syncBanner(); loop();

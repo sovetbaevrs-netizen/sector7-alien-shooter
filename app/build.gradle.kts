@@ -32,8 +32,8 @@ android {
         applicationId = "com.orbitstrike.game"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "2.1.2"
+        versionCode = 8
+        versionName = "2.1.3"
         manifestPlaceholders["admobAppId"] = "ca-app-pub-4389180719495550~9577225546"
     }
 

@@ -1,6 +1,10 @@
 // Russian, Kazakh, English. The app name stays ROY 7 in every language.
 const LANGS = ['ru', 'kk', 'en'];
 const labels = {
+  lives:['Жизни','Өмір қоры','Lives'],
+  emptyLives:['Жизни закончились','Өмір қоры таусылды','Out of lives'],
+  refillLives:['▶ Видео → 5 ♥','▶ Видео → 5 ♥','▶ Video → 5 ♥'],
+  livesRestored:['Все жизни восстановлены','Өмір қоры толықты','All lives restored'],
   googleConsent:['Настройки согласия Google','Google келісім баптаулары','Google privacy options'],
   notifications:['Уведомления об обновлениях','Жаңарту хабарламалары','Update notifications'],
   pending:['Ожидание','Күту','Pending'],
