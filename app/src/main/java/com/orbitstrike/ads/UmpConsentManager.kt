@@ -1,30 +1,28 @@
 package com.orbitstrike.ads
 
 import android.app.Activity
-import com.google.android.ump.ConsentInformation
-import com.google.android.ump.ConsentRequestParameters
-import com.google.android.ump.UserMessagingPlatform
+import com.google.android.ump.*
+import kz.interhost.ads.core.Privacy
 
-/**
- * Запрашивает согласие пользователя (GDPR / CCPA) через Google UMP
- * перед инициализацией MobileAds SDK.
- */
-object UmpConsentManager {
-    fun requestConsent(activity: Activity, onComplete: () -> Unit) {
+object UmpConsentManager : Privacy {
+    fun required(a: Activity) = UserMessagingPlatform.getConsentInformation(a).privacyOptionsRequirementStatus ==
+        ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+
+    override fun request(activity: Activity, onChange: (Boolean) -> Unit) {
+        val info = UserMessagingPlatform.getConsentInformation(activity)
         val params = ConsentRequestParameters.Builder().build()
-        val consentInfo: ConsentInformation = UserMessagingPlatform.getConsentInformation(activity)
-        consentInfo.requestConsentInfoUpdate(
-            activity,
-            params,
-            {
+        info.requestConsentInfoUpdate(activity, params, {
+            if (!activity.isDestroyed && !activity.isFinishing) {
                 UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
-                    if (consentInfo.canRequestAds()) onComplete()
+                    onChange(info.canRequestAds())
                 }
-            },
-            {
-                // При ошибке сети не блокируем запуск игры
-                if (consentInfo.canRequestAds()) onComplete()
-            }
-        )
+            } else onChange(false)
+        }, { onChange(info.canRequestAds()) })
+    }
+
+    override fun options(activity: Activity, onChange: (Boolean) -> Unit) {
+        UserMessagingPlatform.showPrivacyOptionsForm(activity) {
+            onChange(UserMessagingPlatform.getConsentInformation(activity).canRequestAds())
+        }
     }
 }

@@ -79,3 +79,5 @@ body:not(.battle) #hub{padding-top:max(15px,var(--safe-top))}
   body:not(.battle) #hub{padding-top:max(10px,var(--safe-top))}
 }
 @media(max-height:620px){.panel{padding-top:max(12px,var(--safe-top))}}
+body.no-video :is(#freeCashBtn,#freeMinigunBtn,#openCrateBtn,#shopCrateBtn,#claimDailyX2Btn,#spinAdBtn,#pauseHealAdBtn,#vicDoubleBtn,#reviveBtn,#doubleMoneyBtn,[data-buyad],[data-ammoad],[data-upad],[data-gad],[data-ska]){display:none!important}
+#pushBtn{gap:8px}

@@ -1,0 +1,5 @@
+<full-backup-content>
+    <exclude domain="sharedpref" path="roy_push.xml" />
+    <exclude domain="sharedpref" path="ih_game.xml" />
+    <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+</full-backup-content>

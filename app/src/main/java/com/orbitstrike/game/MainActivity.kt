@@ -4,8 +4,8 @@ import android.annotation.SuppressLint
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.util.Log
-import android.view.View
+import kz.interhost.ads.core.Interhost
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.widget.LinearLayout
@@ -25,7 +25,16 @@ class MainActivity : AppCompatActivity() {
     private lateinit var game: WebView
 
     private lateinit var bannerContainer: FrameLayout
-    private var adManager: OrbitAdManager? = null
+    private lateinit var adManager: OrbitAdManager
+    private val push: PushSettings by lazy { PushSettings(this, ::sendJs) {
+        if (Build.VERSION.SDK_INT >= 33) permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+    } }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed -> push.onPermission(allowed)
+    }
+    private fun sendJs(js: String) {
+        if (!isFinishing && !isDestroyed) game.evaluateJavascript(js, null)
+    }
 
     // Pass physical pixels to the WebView. Only controls need to avoid the camera.
     private var topCutout = "0,0,0"
@@ -81,14 +90,11 @@ class MainActivity : AppCompatActivity() {
             }
         }
         frame.addView(game, LinearLayout.LayoutParams(-1, 0, 1f))
-        bannerContainer = FrameLayout(this).apply { visibility = View.GONE }
+        bannerContainer = FrameLayout(this)
         frame.addView(bannerContainer, LinearLayout.LayoutParams(-1, -2))
-        if (BuildConfig.ADS_ENABLED) {
-            game.addJavascriptInterface(AndroidAdsBridge(), "AndroidAds")
-            UmpConsentManager.requestConsent(this) {
-                if (!isFinishing && !isDestroyed) setupAds()
-            }
-        }
+        adManager = OrbitAdManager(this, bannerContainer, ::sendJs)
+        adManager.start()
+        game.addJavascriptInterface(AndroidAdsBridge(), "AndroidAds")
         setContentView(frame)
         game.loadUrl("file:///android_asset/index.html")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -119,90 +125,38 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         game.onResume()
-        adManager?.maybeShowAppOpen(this)
+        game.post {
+            if (!isDestroyed && !isFinishing) { adManager.resumed(); push.resume() }
+        }
         game.evaluateJavascript("window.foregroundGame?.()", null)
     }
 
+    override fun onStop() {
+        adManager.stopped()
+        super.onStop()
+    }
+
     override fun onDestroy() {
-        adManager?.destroy()
+        push.close()
+        adManager.destroy()
         (game.parent as? LinearLayout)?.removeView(game)
         game.destroy()
         super.onDestroy()
     }
 
-    private fun setupAds() {
-        if (adManager != null) return
-        adManager = OrbitAdManager(
-            context = this,
-            isDebug = BuildConfig.DEBUG,
-            analytics = object : AdAnalyticsListener {
-                override fun logEvent(name: String, params: Map<String, Any>) {
-                    Log.d("OrbitAnalytics", "$name -> $params")
-                }
-                override fun logAdRevenue(placement: String, format: String, network: String, valueUsd: Double, currency: String) {
-                    Log.i("OrbitILRD", "$placement | $format | $network | $valueUsd $currency")
-                }
-            }
-        )
-        adManager?.initialize()
-        adManager?.attachBanner(this, bannerContainer)
-        game.evaluateJavascript("window.syncBanner?.()", null)
-    }
-
     inner class AndroidAdsBridge {
-        @JavascriptInterface
-        fun showRewarded(placement: String) {
-            runOnUiThread {
-                val manager = adManager
-                if (manager == null) {
-                    game.evaluateJavascript("window.__onAdRewardCancelled?.()", null)
-                    return@runOnUiThread
-                }
-                manager.showRewarded(
-                    activity = this@MainActivity,
-                    placement = placement,
-                    onEarned = { game.evaluateJavascript("window.__onAdRewardEarned && window.__onAdRewardEarned();", null) },
-                    onCancelled = { game.evaluateJavascript("window.__onAdRewardCancelled && window.__onAdRewardCancelled();", null) }
-                )
-            }
+        private fun ui(action: () -> Unit) = runOnUiThread {
+            if (!isDestroyed && !isFinishing) action()
         }
-
-        @JavascriptInterface
-        fun maybeShowInterstitial(placement: String) {
-            runOnUiThread {
-                val manager = adManager
-                if (manager == null) {
-                    game.evaluateJavascript("window.__onInterstitialClosed?.()", null)
-                    return@runOnUiThread
-                }
-                manager.maybeShowInterstitial(this@MainActivity, placement) {
-                    game.evaluateJavascript("window.__onInterstitialClosed && window.__onInterstitialClosed();", null)
-                }
-            }
+        @JavascriptInterface fun showRewarded(placement: String) = ui { adManager.reward() }
+        @JavascriptInterface fun maybeShowInterstitial(placement: String) = ui { adManager.interstitial(placement) }
+        @JavascriptInterface fun setBannerVisible(visible: Boolean, lang: String) = ui { adManager.menu(visible, lang) }
+        @JavascriptInterface fun onRunFinished() = ui { adManager.completed() }
+        @JavascriptInterface fun privacy(lang: String) = ui { adManager.privacy(lang) }
+        @JavascriptInterface fun googlePrivacy() = ui {
+            if (UmpConsentManager.required(this@MainActivity)) Interhost.showPrivacyOptions(this@MainActivity)
         }
-
-        @JavascriptInterface
-        fun maybeShowAppOpen() {
-            runOnUiThread { adManager?.maybeShowAppOpen(this@MainActivity) }
-        }
-
-        @JavascriptInterface
-        fun setBannerVisible(visible: Boolean) {
-            runOnUiThread {
-                if (visible) {
-                    bannerContainer.visibility = View.VISIBLE
-                    adManager?.showBanner()
-                } else {
-                    adManager?.hideBanner()
-                    bannerContainer.visibility = View.GONE
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun onRunFinished() {
-            runOnUiThread { adManager?.onRunFinished() }
-        }
-
+        @JavascriptInterface fun pushStatus(lang: String) = ui { push.display(lang) }
+        @JavascriptInterface fun pushToggle(lang: String) = ui { push.toggle(lang) }
     }
 }

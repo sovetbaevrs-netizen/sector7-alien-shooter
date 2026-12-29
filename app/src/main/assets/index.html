@@ -143,7 +143,10 @@
               <button id="fpsBtn"><span data-i18n="fps"></span><b></b></button>
               <button id="vibrationBtn"><span data-i18n="vibration"></span><b></b></button>
               <button id="shakeBtn"></button><p id="controlHelp" data-i18n="help"></p>
-              <small>ROY 7 · 2.0.1</small>
+              <button id="pushBtn" hidden><span data-i18n="notifications"></span><b></b></button>
+              <button id="privacyAdsBtn" hidden data-i18n="privacyAds"></button>
+              <button id="googleConsentBtn" hidden data-i18n="googleConsent"></button>
+              <small>ROY 7 · 2.1.0</small>
             </section>
             <!-- 7-Day Daily Bonus Modal -->
             <div id="dailyOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
@@ -499,17 +502,32 @@
         }
       }
     };
-    // Native bridge stays dormant until the Android build explicitly enables ads.
+    // Ad callbacks never grant anything merely for opening or cancelling a video.
+    let splashDone=false;
+    function lockAd(active){document.querySelector('.game-shell').inert=active;}
+    window.setAdOptions=(required,available)=>{
+      $('googleConsentBtn').hidden=!required;
+      document.body.classList.toggle('no-video',!available);
+    };
+    if(HAS_ANDROID)document.body.classList.add('no-video');
+    window.pushState=key=>{
+      $('pushBtn').hidden=key==='hidden';
+      if(key!=='hidden')$('pushBtn').querySelector('b').textContent=t(key);
+    };
+    $('privacyAdsBtn').hidden=!window.AndroidAds?.privacy;
+    $('privacyAdsBtn').onclick=()=>window.AndroidAds.privacy(state.lang);
+    $('googleConsentBtn').onclick=()=>window.AndroidAds.googlePrivacy();
+    $('pushBtn').onclick=()=>window.AndroidAds.pushToggle(state.lang);
     let pendingRew = null, pendingInt = null;
     window.__onAdRewardEarned = () => {
       const grant = pendingRew;
-      pendingRew = null;
+      pendingRew = null; lockAd(false);
       if (grant) { SFX.reward(); grant(); }
     };
-    window.__onAdRewardCancelled = () => { pendingRew = null; notifyUser(t('noAd')); };
+    window.__onAdRewardCancelled = () => { pendingRew = null; lockAd(false); notifyUser(t('noAd')); };
     window.__onInterstitialClosed = () => {
       const done = pendingInt;
-      pendingInt = null;
+      pendingInt = null; lockAd(false);
       done?.();
     };
     const AdManager = {
@@ -518,16 +536,18 @@
         if (this.activeAd) return;
         if (!HAS_ANDROID) return notifyUser(t('noAd'));
         pendingRew = grant;
-        window.AndroidAds.showRewarded(placement);
+        lockAd(true);
+        try { window.AndroidAds.showRewarded(placement); } catch { window.__onAdRewardCancelled(); }
       },
       maybeShowInt(done) {
         if (this.activeAd) return;
         if (!HAS_ANDROID) return done();
         pendingInt = done;
-        window.AndroidAds.maybeShowInterstitial(state.screen);
+        lockAd(true);
+        try { window.AndroidAds.maybeShowInterstitial(state.screen); } catch { window.__onInterstitialClosed(); }
       }
     };
-    window.syncBanner = () => window.AndroidAds?.setBannerVisible(state.screen !== 'playing' && !document.hidden);
+    window.syncBanner = () => window.AndroidAds?.setBannerVisible(splashDone && state.screen==='menu' && $('settingsOverlay').classList.contains('hidden'),state.lang);
     // Campaign, armory and rewards
     const WORLD_W = 1080, WORLD_H = 1080; let VW = 440, VH = 550;
     const OUTER_WALLS = [
@@ -1325,6 +1345,7 @@
       if(id==='shopOverlay') renderShop();
       if(id==='leadersOverlay') renderLeaders();
       if(id==='settingsOverlay') renderSettings();
+      window.syncBanner();
     }
     function battleLayout(active) {
       document.body.classList.toggle('battle',active);
@@ -1354,6 +1375,7 @@
     }
     function finishAndGo(fn) {
       finalizeRun();
+      if(fn===toBase)return toBase();
       AdManager.maybeShowInt(fn);
     }
     function nextSector() {
@@ -1363,6 +1385,7 @@
       startGame();
     }
     function renderSettings() {
+      window.AndroidAds?.pushStatus?.(state.lang);
       const values={
         langBtn:{ru:'Русский',kk:'Қазақша',en:'English'}[state.lang],
         soundToggle:t(state.sound?'on':'off'),trackBtn:t(state.music),
@@ -1414,6 +1437,7 @@
     $('vicNextBtn').onclick=()=>finishAndGo(nextSector);
     $('pauseExitBtn').onclick=toBase;
     window.handleBack=()=>{
+      if(AdManager.activeAd)return true;
       if(!$('hub').hidden){closeHub();return true;}
       for(const id of [...panels].reverse()) {
         if($(id).classList.contains('hidden')) continue;
@@ -1534,7 +1558,7 @@
     shake=0; muzzleFlash=0; recoil=0; flashLight=null; hitBlood=0; dashCd=0; blackoutTimer=0; swarmTimer=0; eventCd=780; hbTimer=0; screechCd=420; time=0;
     applyLang(); renderSectorPicker(); renderWeaponBar(); updateHUD();
     openPanel(null,'homeBtn');
-    setTimeout(()=>$('splash').remove(),1250);
+    setTimeout(()=>{ $('splash').remove(); splashDone=true; window.syncBanner(); },1250);
     window.syncBanner(); loop();
   </script>
 </body>

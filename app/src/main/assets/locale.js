@@ -1,6 +1,13 @@
 // Russian, Kazakh, English. The app name stays ROY 7 in every language.
 const LANGS = ['ru', 'kk', 'en'];
 const labels = {
+  privacyAds:['Реклама и конфиденциальность','Жарнама және құпиялық','Ads and privacy'],
+  googleConsent:['Настройки согласия Google','Google келісім баптаулары','Google privacy options'],
+  notifications:['Уведомления об обновлениях','Жаңарту хабарламалары','Update notifications'],
+  pushKey:['Настроить','Баптау','Set up'],
+  pending:['Ожидание','Күту','Pending'],
+  pushError:['Ошибка','Қате','Error'],
+  pushBlocked:['Недоступно','Қолжетімсіз','Unavailable'],
   home:['База','База','Base'], shop:['Магазин','Дүкен','Shop'], bonus:['Бонусы','Бонустар','Bonuses'],
   records:['Рекорды','Рекордтар','Records'], settings:['Настройки','Баптаулар','Settings'],
   language:['Язык','Тіл','Language'], sound:['Звуки','Дыбыс','Sound effects'], music:['Музыка','Музыка','Music'],

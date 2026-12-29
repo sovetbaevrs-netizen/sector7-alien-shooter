@@ -1,0 +1,12 @@
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="sharedpref" path="roy_push.xml" />
+    <exclude domain="sharedpref" path="ih_game.xml" />
+    <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="sharedpref" path="roy_push.xml" />
+    <exclude domain="sharedpref" path="ih_game.xml" />
+    <exclude domain="sharedpref" path="com.google.android.gms.appid.xml" />
+  </device-transfer>
+</data-extraction-rules>

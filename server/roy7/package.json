@@ -1,0 +1,8 @@
+{
+  "name": "roy7-notification-registration",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.js", "test": "node --test relay.test.js" },
+  "dependencies": { "firebase-admin": "14.7.0" }
+}
