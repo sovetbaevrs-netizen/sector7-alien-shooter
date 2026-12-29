@@ -2,6 +2,7 @@
 function drawRoom(){
   if(!run||state.screen!=='playing')return;
   const g=fctx,accent=regions[run.region][2],rng=randomSource(run.seed);
+  paintTerrain(g);
   g.save();g.strokeStyle=accent;g.fillStyle=accent;g.lineWidth=2;
   for(let i=0;i<8;i++){
     g.save();g.translate(85+i%4*300,i<4?155:920);g.globalAlpha=.22;
@@ -45,6 +46,7 @@ function floorFX(){
   const hue=regions[run.region][2];
   if(!state.ecoGfx){
     for(const w of WALLS){
+      if(w.kind==='channel'||w.kind==='bulkhead')continue;
       const x=w.x+w.w/2,y=w.y+w.h/2;
       const dx=(x-player.x)/15,dy=(y-player.y)/15;
       ctx.fillStyle='#0007';
@@ -90,7 +92,7 @@ function drawUnit(s,big){
     for(let j=-1;j<=1;j++){ctx.beginPath();ctx.arc(j*6,0,s.r*.68,.9,5.38);ctx.stroke();}
   }
   if(big){
-    for(let j=0;j<s.id+3;j++){ctx.rotate(6.283/(s.id+3));ctx.fillStyle=s.eye;ctx.fillRect(26,-3,10,6);}
+    for(let j=0;j<s.id+3;j++){ctx.rotate(6.283/(s.id+3));ctx.fillStyle=s.eye;ctx.fillRect(s.r*.9,-3,s.r*.35,6);}
   }
   if(s.armor>0||s.cold>0||s.stun>0){ctx.strokeStyle='#78eaff';ctx.beginPath();ctx.arc(0,0,s.r+6,0,6.29);ctx.stroke();}
   if(s.burn>0)for(let j=0;j<3;j++)disc({x:Math.cos(time*4+j)*11,y:-8-j*3},6-j,'#ff853b');

@@ -1,55 +1,37 @@
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const bearing=(a,b)=>Math.atan2(b.y-a.y,b.x-a.x);
-const visible=(a,b)=>hasLOS(a.x,a.y,b.x,b.y);
+const visible=(a,b,r=0)=>hasLOS(a.x,a.y,b.x,b.y,r);
 const circle=(p,r,color)=>rings.push({x:p.x,y:p.y,r:4,maxR:r,color,life:1});
 const reactor={x:540,y:540};
 const vents=[{x:95,y:95},{x:985,y:985},{x:95,y:985},{x:985,y:95},{x:540,y:985}];
 const fanfare=new Audio('victory.mp3');
 function newRun(){
   refreshPeriods();fanfare.pause();
-  const {op,region,n,layout}=spec();
-  run={op,region,n,layout,seed:state.mode==='daily'?layout:Math.floor(Math.random()*4294967296),
+  const level=spec(),{op,layout}=level;
+  const goal=objectives(level);
+  run={...level,seed:Math.imul(layout,2654435761)>>>0,bossCount:goal.bosses,
     ticks:0,combo:0,peak:0,until:0,mult:1,crits:0,hits:0,shots:0,taken:0,slow:0,freeze:0,
-    shield:0,charge:0,ice:0,ammo:90,points:0,level:1,perks:Array(perks.length).fill(0),
+    shield:0,charge:0,ice:0,ammo:goal.ammo,points:0,level:1,perks:Array(perks.length).fill(0),
     traps:[],fuses:[],hazards:[],numbers:[],rockets:[],drone:{...reactor},intro:0,
     bosses:0,door:0,exit:false,core:400,secrets:0,secret:true,xp:0,statsAdded:false,
     nodes:op==='scan'?[{x:90,y:540},{x:990,y:540},{x:540,y:960}]:[],
     doors:[{x:480,y:94,w:120,h:24,kind:'gate'}], marks:[],kills:0,boost:0};
-  const sec=SECTORS[n-1];
-  stageTarget=({swarm:220,hunt:10,last:24,dark:25,guard:30+region*3,survival:Infinity,
-    scan:3,nest:sec.nests,boss:Math.round(sec.target*.55)})[op]??sec.target;
-  if(state.mode==='daily')stageTarget=({purge:28,guard:36,scan:3,nest:3,boss:12})[op];
-  bossesLeft=op==='hunt'?10:+(op==='boss');
+  stageTarget=goal.target;
+  bossesLeft=goal.bosses;
   player.y=op==='guard'?605:540;
-  if(op==='swarm') for(let i=0;i<220;i++)spawnSpider(undefined,undefined,8);
   $('tools').hidden=false;
   $('objective').hidden=false;
   $('tutorialToast').classList.add('hidden');
   updateTools();
 }
-function makeRoom(){
-  if(!run||state.screen!=='playing')return [];
-  const rng=randomSource(run.seed),walls=[],i=run.region;
-  // Five free vertical and horizontal lanes connect the spawn, vents and exit.
-  const sizes=[[90,60],[116,56],[46,130],[104,72],[112,112],[66,110],[125,70],[80,80],[85,92],[90,106]];
-  for(let x of [225,405,675,855])for(let y of [225,405,675,855]){
-    if((x===855&&y===405)||rng()<.26)continue;
-    let [w,h]=sizes[i];if(rng()<.32)[w,h]=[h,w];
-    const destruct=rng()<.45;
-    walls.push({x:x-w/2,y:y-h/2,w,h,kind:destruct?'weak':'pillar',hp:destruct?95:Infinity});
-  }
-  // A sealed cache on the east wall. The marked panel can be shot or blasted.
-  walls.push({x:897,y:292,w:156,h:20,kind:'wall'},{x:897,y:422,w:156,h:20,kind:'wall'},
-    {x:897,y:312,w:20,h:110,kind:'cache',hp:65});
-  return walls.concat(run.doors);
-}
 function setupProps(){
   crates=[{x:310,y:310,hp:30,kind:'ammo'},{x:765,y:765,hp:30,kind:'med'}];
   barrels=[[320,540],[760,540],[540,300],[540,780],[320,765],[765,310]].map(([x,y])=>({x,y,hp:25,dead:false}));
   nests=[];if(!run||state.screen!=='playing')return;
+  if(run.op==='swarm')for(let i=0;i<Math.min(220,stageTarget);i++)spawnSpider(undefined,undefined,8);
   if(run.op==='nest'||run.op==='survival'){
     const count=run.op==='survival'?2:stageTarget;
-    const hp=100+run.region*12;
+    const hp=100+run.n*3;
     nests=vents.slice(0,count).map(p=>({...p,hp,maxHp:hp,cd:155,pulse:1}));
   }
 }
@@ -57,7 +39,7 @@ function damageWall(w,dmg){
   if(!Number.isFinite(w.hp)||w.hp<=0)return;
   w.hp-=dmg;
   if(w.hp<=0){
-    WALLS=WALLS.filter(x=>x!==w);run.flow=null;burst(w.x+w.w/2,w.y+w.h/2,'#f59e0b',18);
+    WALLS=WALLS.filter(x=>x!==w);run.flow=run.bossFlow=null;burst(w.x+w.w/2,w.y+w.h/2,'#f59e0b',18);
     if(w.kind==='cache')notifyUser(tr('Тайник открыт|Жасырын бөлме ашылды|Cache opened'));
   }
 }
@@ -67,19 +49,28 @@ function spawnSpider(ox,oy,kind){
   const index=kind??(horde?8:Math.floor(Math.random()*Math.min(15,4+run.region*2+Math.floor(state.kills/15))));
   const [name,hp,speed,damage,r,color]=species[index];
   const port=vents[Math.floor(Math.random()*vents.length)];
-  const p=ox!=null?{x:ox,y:oy}:horde?{x:55+Math.random()*970,y:Math.random()<.5?55+Math.random()*90:930+Math.random()*90}:port;
-  const sc=rankScale(),scale=run.op==='survival'?1+Math.min(3,(state.wave-1)*.13):run.op==='last'?1:1+run.region*.13;
-  const life=Math.round(hp*scale*sc.hp*(horde?.6:1));
-  spiders.push({x:p.x+(Math.random()-.5)*18,y:p.y+(Math.random()-.5)*18,kind:index,type:index===2?'kamikaze':'spider',r,
+  const p=ox!=null?{x:ox,y:oy}:horde?
+    {x:108+Math.floor(Math.random()*5)*216,y:Math.random()<.5?108:972}:port;
+  const sc=rankScale(),wave=run.op==='survival'?1+Math.min(3,(state.wave-1)*.08):1;
+  const life=Math.ceil(hp*sc.hp*wave*(horde?.6:1));
+  const spread=horde?94:18;
+  let x=p.x+(Math.random()-.5)*spread,y=p.y+(Math.random()-.5)*spread;
+  if(!clearAt(x,y,r)){
+    if(clearAt(p.x,p.y,r)){x=p.x;y=p.y;}
+    else {x=port.x;y=port.y;}
+  }
+  spiders.push({x,y,kind:index,type:index===2?'kamikaze':'spider',r,
     hp:life,maxHp:life,spd:speed*sc.spd*(horde?.7:1),dmg:Math.round(damage*sc.dmg),
     leg:color,body:'#17232c',eye:color,phase:Math.random()*6,angle:0,cd:30+Math.random()*65,
     money:horde?2:Math.round((7+index)*sc.money),xp:horde?2:9+index,delay:horde?0:25,burn:0,cold:0,stun:0});
 }
 function spawnBoss(){
   const id=run.op==='hunt'||run.op==='survival'?run.bosses%10:run.region;
-  const hp=Math.round((440+id*106)*rankScale().hp);
-  boss={x:540,y:160,r:29,hp,maxHp:hp,spd:(1.02+id*.045)*rankScale().spd,phase:0,angle:0,
-    kind:15+id,id,cd:85,fireCd:58,stun:0,cold:0,burn:0,delay:0,dmg:Math.round(19*rankScale().dmg),
+  const sc=rankScale(),tier=run.bosses;
+  const hp=Math.round((440+(run.op==='boss'?id:tier)*70+tier*42)*sc.hp);
+  const radius=29+(run.n-1)*.30+Math.min(4,tier*.4);
+  boss={x:540,y:180,r:radius,hp,maxHp:hp,spd:(1.02+id*.04)*sc.spd,phase:0,angle:0,
+    kind:15+id,id,cd:85-Math.floor(run.n*.5),fireCd:58-Math.floor(run.n*.35),stun:0,cold:0,burn:0,delay:0,dmg:Math.round((19+Math.min(8,tier))*sc.dmg),
     money:150+id*30,xp:80,eye:regions[id][2],name:tr(queens[id])};
   $('bossName').textContent=boss.name;$('bossHud').classList.remove('hidden');run.intro=64;
   SFX.screech(); resetInput(); showBanner('⚠ '+boss.name);
@@ -94,16 +85,20 @@ function hazard(p,color,ttl,r=62){
   run.hazards.push({x:p.x,y:p.y,color,life:ttl,r});
 }
 function bossMove(s){
-  if(--s.fireCd<=0){spray(s,1);s.fireCd=80;}
+  if(--s.fireCd<=0){spray(s,1);s.fireCd=80-Math.floor(run.n*.62);}
   if(--s.cd>0)return;
-  s.cd=s.hp<s.maxHp*.5?95:145;
+  s.cd=(s.hp<s.maxHp*.5?95:145)-Math.floor(run.n*.72);
   switch(s.id){
     case 0:for(let i=0;i<3;i++)spawnSpider(s.x,s.y,8);break;
     case 1:s.armor=62;break;
     case 2:s.dash=26;s.heading=bearing(s,player);break;
     case 3:spray(s,12,s.phase,2.8);break;
     case 4:hazard(player,'#bafa38',168,79);break;
-    case 5:s.x=1080-player.x;s.y=1080-player.y;collideWalls(s,s.r);circle(s,70,s.eye);break;
+    case 5:{
+      const x=1080-player.x,y=1080-player.y;
+      if(clearAt(x,y,s.r)){s.x=x;s.y=y;}
+      else {s.x=540;s.y=180;}
+    }circle(s,70,s.eye);break;
     case 6:for(let i=-2;i<=2;i++)hazard({x:player.x+i*86,y:player.y},'#ff7132',130,47);break;
     case 7:run.ice=90;spray(s,6);break;
     case 8:for(const a of [-.28,0,.28])spray(s,1,a,6);spawnSpider(s.x,s.y,5);break;
@@ -111,20 +106,29 @@ function bossMove(s){
   }
 }
 // Shared distance map keeps large groups moving around cover, even off screen.
-function flowTo(goal){
+function flowTo(goal,radius=18){
   const k=p=>Math.max(0,Math.min(29,Math.floor(p.y/36)))*30+Math.max(0,Math.min(29,Math.floor(p.x/36)));
-  if(run.flow?.key===k(goal))return run.flow;
+  const cache=radius>22?'bossFlow':'flow';
+  if(run[cache]?.key===k(goal)&&run[cache].radius===radius)return run[cache];
   const cost=new Int16Array(900).fill(-1),q=[k(goal)];
   const center=index=>({x:18+index%30*36,y:18+Math.floor(index/30)*36});
   for(let i=0;i<900;i++){
     const p=center(i);
-    if(WALLS.some(w=>p.x>w.x-15&&p.x<w.x+w.w+15&&p.y>w.y-15&&p.y<w.y+w.h+15)) cost[i]=-2;
+    if(!clearAt(p.x,p.y,radius))cost[i]=-2;
+  }
+  // A large boss must aim at the nearest free tile if the player hugs a wall.
+  if(cost[q[0]]===-2){
+    let best=Infinity;
+    for(let i=0;i<900;i++)if(cost[i]===-1){
+      const d=distance(goal,center(i));
+      if(d<best){best=d;q[0]=i;}
+    }
   }
   cost[q[0]]=0;
   for(let j=0;j<q.length;j++)for(const n of [q[j]-1,q[j]+1,q[j]-30,q[j]+30]){
     if(Math.abs(q[j]%30-n%30)<=1&&cost[n]===-1){q.push(n);cost[n]=cost[q[j]]+1;}
   }
-  return run.flow={key:k(goal),cost,center,k};
+  return run[cache]={key:k(goal),cost,center,k,radius};
 }
 function steer(s,goal,flow){
   const i=flow.k(s);
@@ -155,7 +159,7 @@ function moveMob(s,goal,flow){
   }
   if([3,12].includes(id)&&goal===player&&d<(id===3?185:260)&&visible(s,goal))speed=0;
   if(s.dash>0){s.dash--;speed*=3.4;s.angle=s.heading;}
-  else s.angle=id===4||d<55||visible(s,goal)?bearing(s,goal):steer(s,goal,flow);
+  else s.angle=id===4||d<55||visible(s,goal,s.r)?bearing(s,goal):steer(s,goal,flow);
   s.x+=Math.cos(s.angle)*speed;s.y+=Math.sin(s.angle)*speed;
   if(id!==4)collideWalls(s,s.r);
   if(distance(s,player)<s.r+13){
@@ -245,7 +249,7 @@ function projectiles(){
   const group=[...spiders,...nests];if(boss)group.push(boss);
   for(const b of bullets){
     const x=b.x,y=b.y;b.x+=b.vx;b.y+=b.vy;b.life--;
-    const wall=WALLS.find(w=>inside(b.x,b.y,w));
+    const wall=WALLS.find(w=>w.kind!=='channel'&&inside(b.x,b.y,w));
     if(wall){
       if(run.marks.length>=80)run.marks.shift();run.marks.push({x:b.x,y:b.y});
       damageWall(wall,b.dmg);
@@ -396,8 +400,8 @@ function objectiveLeft(){
   if(run.op==='guard')return Math.max(0,stageTarget-Math.floor(run.ticks/60))+'s';
   if(run.op==='scan')return run.nodes.length;
   if(run.op==='nest')return nests.length;
-  if(run.op==='survival')return state.kills;
-  if(run.op==='hunt')return 10-run.bosses;
+  if(run.op==='survival')return endless?state.kills:boss?'☠':Math.max(0,stageTarget-state.kills);
+  if(run.op==='hunt')return run.bossCount-run.bosses;
   if(run.op==='boss'&&boss)return '☠';
   return Math.max(0,stageTarget-stageKills);
 }
@@ -425,7 +429,11 @@ function director(){
   if(op==='survival'){
     const wave=1+Math.floor(state.kills/14);
     if(wave!==state.wave){state.wave=wave;showBanner(t('wave')+' '+wave);updateHUD();}
-    if(state.kills>=nextBossAt&&!boss){nextBossAt+=28;spawnBoss();}
+    if(!boss&&state.kills>=nextBossAt&&nextBossAt<=stageTarget){nextBossAt+=28;spawnBoss();}
+    if(state.kills>=stageTarget){
+      if(!boss&&run.slow===0&&nextBossAt>stageTarget)beginExit();
+      return;
+    }
   }
   if(op==='hunt'||op==='boss'&&stageKills>=stageTarget){
     if(!boss&&bossesLeft>0&&run.slow===0){bossesLeft--;spawnBoss();}
@@ -434,10 +442,14 @@ function director(){
   }
   const quota=['purge','swarm','last','dark'].includes(op);
   if(quota&&stageKills>=stageTarget)return beginExit();
-  if(op==='swarm')return;
+  if(op==='swarm'){
+    while(spiders.length<220&&stageKills+spiders.length<stageTarget)spawnSpider(undefined,undefined,8);
+    return;
+  }
   if(--spawnCd<=0&&spiders.length<32&&(!quota||stageKills+spiders.length<stageTarget)){
     spawnSpider(undefined,undefined,op==='last'?0:undefined);
-    spawnCd=Math.round((op==='guard'?26:op==='survival'?Math.max(12,40-state.wave*3):43-run.region*3)*(swarmTimer>0?.52:1));
+    const gap=SECTORS[run.n-1].spawnRate;
+    spawnCd=Math.round((op==='guard'?gap*.72:op==='survival'?Math.max(12,gap-state.wave*3):gap)*(swarmTimer>0?.52:1));
   }
 }
 function combatStep(){
@@ -471,7 +483,7 @@ function combatStep(){
   }
   spiders=live.concat(spiders.slice(batch.length));
   if(boss){
-    moveMob(boss,player,flow);
+    moveMob(boss,player,flowTo(player,boss.r));
     if(state.screen!=='playing')return;
     const pct=Math.max(0,Math.ceil(boss.hp*100/boss.maxHp));
     $('bossHpFill').style.width=pct+'%';$('bossHpText').textContent=pct+'%';
@@ -485,7 +497,7 @@ function combatStep(){
 function combatHUD(){
   const op=run.op;
   $('hudLeft').textContent=objectiveLeft();
-  const text=run.exit?tr(tasks.exit)+' ↑':op==='guard'?'⚡ '+Math.ceil(run.core/4)+'%':op==='last'?t('ammo')+' '+run.ammo:op==='hunt'?'☠ '+run.bosses+'/10':'LV '+run.level+' • '+run.points+'/'+(45+run.level*18);
+  const text=run.exit?tr(tasks.exit)+' ↑':op==='guard'?'⚡ '+Math.ceil(run.core/4)+'%':op==='last'?t('ammo')+' '+run.ammo:(op==='hunt'||op==='boss'&&boss)?'☠ '+run.bosses+'/'+run.bossCount:op==='survival'?t('wave')+' '+state.wave:'LV '+run.level+' • '+run.points+'/'+(45+run.level*18);
   $('objective').textContent=text+(run.mult>1?'  ×'+run.mult:'')+(run.shield?'  ◈'+run.shield:'');
 }
 function failRun(){run.failed=true;run.shield=0;player.invuln=0;hurtPlayer(100000);}
@@ -493,7 +505,10 @@ function finishReport(win){
   const r=run;
   const seconds=Math.round(r.ticks/60);
   const stars=win?1+Number(!state.revived&&r.taken<player.maxHp*.7)+Number(seconds<95+5*r.region&&!state.revived):0;
-  if(win&&state.mode==='campaign')meta.stars[r.n]=Math.max(meta.stars[r.n]||0,stars);
+  if(win){
+    const best=meta.routes[state.mode].stars;
+    best[r.n]=Math.max(best[r.n]||0,stars);
+  }
   if(win&&state.mode==='daily'&&meta.lastMission!==todayLocal()){
     meta.lastMission=todayLocal();state.runMoney+=450;
   }

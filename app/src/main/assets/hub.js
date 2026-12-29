@@ -13,29 +13,29 @@ const button=(title,code,off=false)=>`<button data-act="${code}" ${off?'disabled
 const hTitle=id=>tr(hubNames[id]);
 let pageId='',weaponId=0;
 function missionName(){
-  const {region,n}=spec();
-  return state.mode==='campaign'?`${String(n).padStart(2,'0')} / 50 · ${tr(regions[region][0])}`:tr(modes[state.mode]);
+  const {terrain,n}=spec();
+  return (endless?'∞':String(n).padStart(2,'0')+' / 50')+' · '+tr(terrains[terrain].name);
 }
 function renderSectorPicker(){
-  const {op,region,n}=spec(),isCampaign=state.mode==='campaign';
+  const level=spec(),{region,n}=level,isCampaign=state.mode==='campaign';
   $('mission').textContent=missionName();
-  $('orders').textContent=tr(tasks[op])+(state.mode==='daily'&&meta.lastMission!==todayLocal()?' • +$450':'');
-  $('plot').textContent=isCampaign?briefing(n):tr(regions[region][0]);
+  $('orders').textContent=orders(level)+(state.mode==='daily'&&meta.lastMission!==todayLocal()?' • +$450':'');
+  $('plot').textContent=isCampaign?tr(regions[region][0])+' · '+briefing(n):tr(modes[state.mode])+' · '+tr(regions[region][0]);
   $('modeCampaignBtn').setAttribute('aria-pressed',isCampaign);
   $('modeSurvivalBtn').setAttribute('aria-pressed',!isCampaign);
   $('modeSurvivalBtn').textContent=hTitle('modes')+' ▾';
   $('nightmareBtn').setAttribute('aria-pressed',state.nightmare);
-  $('mapBtn').textContent=hTitle('missions')+'   '+Object.values(meta.stars).reduce((a,b)=>a+b,0)+' / 150 ★';
-  $('mapBtn').hidden=!isCampaign;
-  $('sectorPicker').classList.toggle('hidden',!isCampaign);
+  $('mapBtn').textContent=hTitle('missions')+'   '+Object.values(meta.routes[state.mode].stars).reduce((a,b)=>a+b,0)+' / 150 ★';
+  $('mapBtn').hidden=false;
+  $('sectorPicker').classList.toggle('hidden',endless);
   $('sectorPicker').innerHTML=SECTORS.slice(region*5,region*5+5).map(s=>levelButton(s.id)).join('');
-  $('playSectorNum').textContent=isCampaign?'S'+n:state.mode==='survival'?'∞':tr(modes[state.mode]);
+  $('playSectorNum').textContent=endless?'∞':'S'+n;
   $('titleRank').textContent=tr(titles[Math.min(7,Math.floor((state.rank-1)/3))]);
   document.body.style.setProperty('--accent',regions[region][2]);
 }
 function levelButton(n){
   const locked=n>state.unlockedSector;
-  return `<button data-sec="${n}" class="stage ${state.selectedSector===n?'current':''}" ${locked?'disabled':''}>${n}<small>${locked?'▪':('★'.repeat(meta.stars[n]||0)||'·')}</small></button>`;
+  return `<button data-sec="${n}" class="stage ${!endless&&state.selectedSector===n?'current':''}" ${locked?'disabled':''}>${n}<small>${locked?'▪':('★'.repeat(meta.routes[state.mode].stars[n]||0)||'·')}</small></button>`;
 }
 function refreshPeriods(){
   const day=dayNumber();
@@ -112,7 +112,11 @@ function openHub(id){
   if(pageId!==id||$('hub').hidden)$('hubContent').scrollTop=0;
   pageId=id;claimActions=[];refreshPeriods();
   const views={
-    modes:()=>Object.keys(modes).map(k=>rows(tr(modes[k]),tr(tasks[k==='campaign'?operations[(state.selectedSector-1)%5]:k==='daily'?operations[dayNumber()%5]:k]),button(state.mode===k?'✓':'→','mode:'+k))).join(''),
+    modes:()=>Object.keys(modes).map(k=>{
+      const route=meta.routes[k],completed=Object.keys(route.stars).length;
+      const sub=completed+' / 50 · S'+route.selected+' · '+tr(terrains[spec(route.selected,k).terrain].name);
+      return rows(tr(modes[k]),sub,button(!endless&&state.mode===k?'✓':'→','mode:'+k));
+    }).join('')+rows(tr(modes.survival),tr(tasks.survival),button(endless?'✓':'∞','mode:endless')),
     missions:()=>regions.map(([name],i)=>`<h3>${i+1} / ${tr(name)}</h3><div class="chapters">${Array.from({length:5},(_,j)=>levelButton(i*5+j+1)).join('')}</div>`).join(''),
     challenges,season,achievements,history:runHistory,codex,kit:equipment,tune:bench,
     career:()=>titles.map((title,i)=>rows(tr(title),t('rank')+' '+(1+3*i),state.rank>=1+i*3?'✓':'—')).join('')
@@ -132,7 +136,7 @@ function hubAction(code){
     if(state.money<cost)return notifyUser(tr('Недостаточно средств|Қаражат жетпейді|Insufficient funds'));
     state.money-=cost;f();save();SFX.pickup();updateHUD();renderWeaponBar();openHub(pageId);
   };
-  if(cmd==='mode'){state.mode=raw;closeHub();renderSectorPicker();save();}
+  if(cmd==='mode'){selectRoute(raw==='endless'?'survival':raw,raw==='endless');closeHub();renderSectorPicker();save();}
   if(cmd==='claim')claimActions[i]?.();
   if(cmd==='power'){meta.power=i;save();openHub('kit');}
   if(cmd==='gear'&&meta[slots[i]]<5)buy((meta[slots[i]]+1)*180,()=>meta[slots[i]]++);
@@ -172,7 +176,7 @@ function setupHub(){
   document.addEventListener('click',e=>{
     const b=e.target.closest('[data-sec],[data-act]');
     if(!b||b.disabled)return;
-    if(b.dataset.sec){state.selectedSector=Number(b.dataset.sec);state.mode='campaign';closeHub();save();renderSectorPicker();}
+    if(b.dataset.sec){state.selectedSector=Number(b.dataset.sec);endless=false;closeHub();save();renderSectorPicker();}
     else hubAction(b.dataset.act);
   });
   $('tools').querySelectorAll('button').forEach(el=>{

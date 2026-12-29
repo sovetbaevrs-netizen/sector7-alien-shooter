@@ -12,10 +12,8 @@ const tasks = {
   nest:'Уничтожьте гнёзда|Ұяларды жойыңыз|Destroy the nests',
   guard:'Защитите генератор|Генераторды қорғаңыз|Defend the generator',
   boss:'Выманите и убейте босса|Басты жауды жойыңыз|Draw out and kill the boss',
-  hunt:'Уничтожьте 10 боссов подряд|10 басты жауды жеңіңіз|Defeat ten bosses in sequence',
-  last:'24 врага • 90 патронов|24 жау • 90 оқ|24 enemies • 90 rounds',
-  dark:'25 врагов • только фонарь|25 жау • тек қолшам|25 enemies • flashlight only',
-  swarm:'Уничтожьте 220 особей|220 жауды жойыңыз|Eliminate 220 swarmers',
+  dark:'Только фонарь|Тек қолшам|Flashlight only',
+  swarm:'Уничтожьте рой|Үйірді жойыңыз|Destroy the swarm',
   survival:'Держитесь как можно дольше|Мүмкіндігінше ұзақ шыдаңыз|Stay alive as long as you can',
   exit:'К выходу|Шығу жолы|Extract', pass:'Путь открыт|Жол ашық|Route clear'
 };
@@ -70,12 +68,6 @@ const titles=['Новобранец|Сарбаз|Recruit','Ефрейтор|Еф
 const chapterOf=n=>Math.floor((n-1)/5);
 const operations=['purge','scan','nest','guard','boss'];
 const dayNumber=()=>Math.floor(Date.parse(todayLocal()+'T00:00:00Z')/86400000);
-function spec(){
-  const m=state.mode,d=dayNumber(),n=state.selectedSector;
-  const region=m==='daily'?d%10:chapterOf(n);
-  const op=m==='daily'?operations[d%5]:m==='campaign'?operations[(n-1)%5]:m;
-  return {op,region,n,layout:m==='daily'?d:n};
-}
 function randomSource(seed){
   let x=seed>>>0;
   return ()=>{x=(Math.imul(x,1664525)+1013904223)>>>0;return x/4294967296;};
@@ -85,7 +77,7 @@ function content(){
   for(let n=1;n<=50;n++){
     const i=chapterOf(n);
     SECTORS.push({id:n,target:12+Math.floor(n*.62),bosses:+(n%5===0),nests:2+Math.floor(i/3),
-      barrels:4+i%4,reward:130+32*n,spawnRate:Math.max(15,43-Math.floor(.6*n)),hpMult:1+(n-1)*.034,walls:[]});
+      barrels:4+i%4,reward:130+32*n,spawnRate:43-(n-1)*.46,hpMult:1+(n-1)*.036});
   }
   const extra=[
     ['Viper',24,6,1,140,'venom'],['Pulse',45,14,2,84,'shock'],['Meteor',92,33,1,40,'blast'],

@@ -168,9 +168,13 @@ def test_runs(page):
               case 'nest':for(const n of nests)n.hp=0;update();break;
               case 'guard':run.ticks=stageTarget*60-1;break;
               case 'boss':
-                stageKills=stageTarget;update();
-                if(boss.id!==i/5-1)throw new Error('Wrong boss');
-                draw();run.intro=0;boss.hp=0;update();run.slow=0;break;
+                stageKills=stageTarget;
+                for(let j=0;j<=Math.floor((i-1)/20);j++){
+                  update();
+                  if(boss.id!==i/5-1)throw new Error('Wrong boss');
+                  draw();run.intro=0;boss.hp=0;update();run.slow=0;
+                }
+                break;
               case 'purge':stageKills=stageTarget;break;
             }
             update();draw();
@@ -182,7 +186,7 @@ def test_runs(page):
             vicNextBtn.click();
         }
         return state.screen==='menu' && state.completed && state.unlockedSector===50 &&
-          meta.runs.length===30 && state.stats.wins===50 && state.stats.bossKills===10;
+          meta.runs.length===30 && state.stats.wins===50 && state.stats.bossKills===18;
     }""")
     check(page,"""()=>{
         const sample=(night,swarm)=>{

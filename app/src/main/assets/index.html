@@ -149,7 +149,7 @@
               <button id="shakeBtn"></button><p id="controlHelp" data-i18n="help"></p>
               <button id="pushBtn" hidden><span data-i18n="notifications"></span><b></b></button>
               <button id="googleConsentBtn" hidden data-i18n="googleConsent"></button>
-              <small>ROY 7 · 2.1.3</small>
+              <small>ROY 7 · 2.2.0</small>
             </section>
             <!-- 7-Day Daily Bonus Modal -->
             <div id="dailyOverlay" class="hidden absolute inset-0 z-40 flex flex-col items-center justify-center p-4 glass pop-in">
@@ -285,6 +285,8 @@
   <script src="locale.js"></script>
   <script src="lives.js"></script>
   <script src="operations.js"></script>
+  <script src="levels.js"></script>
+  <script src="maps.js"></script>
   <script src="combat.js"></script>
   <script src="scene.js"></script>
   <script src="hub.js"></script>
@@ -661,6 +663,7 @@
     if (!SKINS.some(x=>x.unlocked && x.id===state.skinId)) state.skinId='recruit';
     state.unlockedSector=Math.max(1,Math.min(SECTORS.length,state.unlockedSector));
     state.selectedSector=Math.max(1,Math.min(state.unlockedSector,state.selectedSector));
+    loadRoutes();
     state.dailyDay%=30;
     SFX.enabled=state.sound;
     BGM.enabled=state.music!=='off';
@@ -669,6 +672,7 @@
     function save() {
       clearTimeout(saveTimer);
       saveTimer=null;
+      rememberRoute();
       const data={lifeStock:lifeBank.snapshot(),roy2:meta,upgrades:state.upgrades,gear:state.gear,stats:state.stats,ammo:{},
         unlockedWeapons:WEAPONS.filter(w=>w.unlocked && !(w.id==='minigun' && temporaryMinigun)).map(w=>w.id),
         unlockedSkins:SKINS.filter(s=>s.unlocked).map(s=>s.id)};
@@ -707,21 +711,19 @@
       { base:'#17090d', a:'#1b0c10', b:'#13070a', tint:'rgba(190,20,40,0.16)', dark:0.86, fog:'#040102' }  // С5 Гнездо: кромешный хоррор
     ];
     function fearLevel() {
-      // 0.0 (С1 старт) -> 1.0 (С5 Гнездо или глубокое Выживание)
-      if(state.mode==='campaign') return Math.min(1,(state.selectedSector-1)/49);
-      return Math.min(1, state.kills / 120);
+      return Math.min(1, Math.max((state.selectedSector-1)/49,state.kills/150));
     }
     function rankScale() {
-      const r=Math.min(10,Math.max(0,state.rank-1));
+      const r=Math.min(10,Math.max(0,state.rank-1)),step=run.n-1;
+      const sec=SECTORS[step];
       return {
-        hp:    (1 + r * 0.11) * (state.nightmare ? 1.8 : 1), // +11% HP врагов за каждый ранг
-        spd:   (1 + Math.min(0.75, r * 0.045)) * (state.nightmare ? 1.2 : 1), // +4.5% скорости
-        dmg:   (1 + r * 0.07) * (state.nightmare ? 1.45 : 1), // +7% урона врагов
-        money: 1 + r * 0.07  // +7% награды чтобы честно окупать сложность
+        hp:sec.hpMult*(run.op==='last'?1:1+r*.045)*(state.nightmare?1.8:1),
+        spd:(1+step*.006+r*.012)*(state.nightmare?1.2:1),
+        dmg:(1+step*.022+r*.03)*(state.nightmare?1.45:1),
+        money:1+r*.07+step*.015
       };
     }
     function buildFloor() {
-      const sec = SECTORS[state.selectedSector - 1];
       const region=run?.region??spec().region; const th={...SECTOR_THEMES[region%5],a:regions[region][3],b:'#121b1d'};
       WALLS = [...OUTER_WALLS,...makeRoom()];
       fctx.fillStyle = th.base; fctx.fillRect(0, 0, WORLD_W, WORLD_H);
@@ -761,7 +763,10 @@
       }
       fctx.restore();
     }
-    function inWall(x, y) { return WALLS.some(w => x >= w.x && x <= w.x+w.w && y >= w.y && y <= w.y+w.h); }
+    function clearAt(x,y,r) {
+      return !WALLS.some(w=>x>w.x-r&&x<w.x+w.w+r&&y>w.y-r&&y<w.y+w.h+r);
+    }
+    function inWall(x, y) { return WALLS.some(w => w.kind!=='channel' && x >= w.x && x <= w.x+w.w && y >= w.y && y <= w.y+w.h); }
     function collideWalls(ent, r) {
       let hit = false;
       for (const w of WALLS) {
@@ -777,9 +782,9 @@
       ent.y = Math.max(26+r, Math.min(WORLD_H-26-r, ent.y));
       return hit;
     }
-    function hasLOS(x1, y1, x2, y2) {
+    function hasLOS(x1, y1, x2, y2, radius=0) {
       const steps = Math.max(2, Math.floor(Math.hypot(x2-x1, y2-y1)/18));
-      for (let i = 1; i < steps; i++) { const t = i/steps; if (inWall(x1+(x2-x1)*t, y1+(y2-y1)*t)) return false; }
+      for (let i = 1; i < steps; i++) { const t = i/steps; const x=x1+(x2-x1)*t,y=y1+(y2-y1)*t; if (radius?!clearAt(x,y,radius):inWall(x,y)) return false; }
       return true;
     }
     let player, cam, bot, bullets, acidOrbs, spiders, crates, barrels, nests, pickups, shells, particles, rings, rails, turrets, boss, shake, muzzleFlash, recoil, flashLight, hitBlood, dashCd, blackoutTimer, swarmTimer, eventCd, hbTimer, screechCd, spawnCd, stageKills, stageTarget, bossesLeft, time;
@@ -884,7 +889,7 @@
         const tt = document.getElementById('tutorialToast'); tt.classList.remove('hidden');
         setTimeout(() => tt.classList.add('hidden'), 6500);
       }
-      showBanner((state.nightmare?t('night')+' · ':'')+missionName()+' · '+tr(tasks[run.op]));
+      showBanner((state.nightmare?t('night')+' · ':'')+missionName()+' · '+orders(run));
       $('dashCdTxt').textContent='OK';
     }
     function useDash() {
@@ -901,24 +906,24 @@
     function winSector() {
       if (state.screen!=='playing') return;
       state.screen='victory'; finalizeRun(); window.syncBanner();
-      finishReport(true); const final=state.mode==='campaign'&&state.selectedSector===50;
-      if(final) state.completed=true;
-      document.querySelector('#victoryOverlay [data-i18n="cleared"]').textContent=t(final?'win':'cleared');
-      $('vicNextBtn').textContent=t((final||state.mode!=='campaign')?'toMenu':'next');
+      finishReport(true); const final=state.selectedSector===SECTORS.length;
+      if(final && state.mode==='campaign') state.completed=true;
+      document.querySelector('#victoryOverlay [data-i18n="cleared"]').textContent=final&&state.mode!=='campaign'?tr('Режим пройден!|Режим аяқталды!|Mode complete!'):t(final?'win':'cleared');
+      $('vicNextBtn').textContent=t(final?'toMenu':'next');
       ['bossHud','pauseBtn','radarWrap','gadgetBar','joystick'].forEach(id => document.getElementById(id).classList.add('hidden'));
-      const sec = SECTORS[state.selectedSector-1], total = Math.round(((state.mode==='campaign'?sec.reward:200) + state.runMoney) * (state.nightmare ? 2 : 1));
+      const sec = SECTORS[state.selectedSector-1], total = Math.round(((state.mode==='campaign'?sec.reward:200+20*(run.n-1)) + state.runMoney) * (state.nightmare ? 2 : 1));
       state.money += total; state.lastVicReward = total;
       if (state.kills > state.bestKills) state.bestKills = state.kills;
-      if (state.mode==='campaign' && state.selectedSector >= state.unlockedSector && state.unlockedSector < SECTORS.length) state.unlockedSector++;
+      if (state.selectedSector >= state.unlockedSector && state.unlockedSector < SECTORS.length) state.unlockedSector++;
       recordLeader(); save();
       document.getElementById('vicTitle').textContent = missionName();
       document.getElementById('vicKills').textContent = state.kills;
       document.getElementById('vicReward').textContent = total;
       document.getElementById('vicRewardBonus').textContent = total;
-      if(state.mode==='campaign'&&!final){
+      if(!final){
         const next=state.selectedSector+1,info=document.createElement('p');
         info.className='nextBrief';
-        info.textContent='S'+next+' · '+tr(tasks[operations[(next-1)%5]])+' · '+briefing(next);
+        info.textContent='S'+next+' · '+tr(terrains[spec(next).terrain].name)+' · '+orders(spec(next));
         $('starsWin').append(info);
       }
       document.getElementById('vicDoubleBtn').classList.remove('hidden');
@@ -1050,7 +1055,7 @@
       rings = rings.filter(rg => rg.life > 0);
     }
     function drawSpider(s, isBoss = false) {
-      const sc = isBoss ? 2.1 : (s.r/12.5);
+      const sc = isBoss ? s.r/13.8 : s.r/12.5;
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle);
       ctx.fillStyle = 'rgba(0,0,0,0.42)'; ctx.beginPath(); ctx.ellipse(-1, 3, 13*sc, 10*sc, 0, 0, Math.PI*2); ctx.fill();
       ctx.strokeStyle = isBoss ? s.eye : s.leg; ctx.lineWidth = Math.max(1.8, 1.8*sc); ctx.lineCap = 'round';
@@ -1157,7 +1162,7 @@
         ctx.restore();
       }
       drawSoldier(player);
-      WALLS.forEach(w => { if(w.kind==="gate"&&run?.exit)return; ctx.fillStyle=w.kind==='cover'?'#334155':w.kind==='pillar'?'#475569':'#262f2c'; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(w.x,w.y,w.w,4); ctx.strokeStyle='#0f172a'; ctx.lineWidth=2; ctx.strokeRect(w.x,w.y,w.w,w.h); });
+      WALLS.forEach(w => { if(w.kind==='channel'||w.kind==='bulkhead'||w.kind==='gate'&&run?.exit)return; ctx.fillStyle=w.kind==='cover'?'#334155':w.kind==='pillar'?'#475569':'#262f2c'; ctx.fillRect(w.x,w.y,w.w,w.h); ctx.fillStyle='rgba(255,255,255,0.08)'; ctx.fillRect(w.x,w.y,w.w,4); ctx.strokeStyle='#0f172a'; ctx.lineWidth=2; ctx.strokeRect(w.x,w.y,w.w,w.h); });
       foregroundFX();
       ctx.restore();
       // Progressive Horror Darkness, Blackout Event & Flicker
@@ -1197,7 +1202,10 @@
       }
       if (state.screen === 'playing') {
         rctx.clearRect(0,0,70,70); const sx=70/WORLD_W, sy=70/WORLD_H;
-        rctx.fillStyle='rgba(100,116,139,0.55)'; WALLS.forEach(w => rctx.fillRect(w.x*sx,w.y*sy,Math.max(1,w.w*sx),Math.max(1,w.h*sy)));
+        for(const w of WALLS){
+          rctx.fillStyle=w.kind==='channel'?terrains[run.terrain].edge:'#6a8593';
+          rctx.fillRect(w.x*sx,w.y*sy,Math.max(1,w.w*sx),Math.max(1,w.h*sy));
+        }
         rctx.fillStyle='#ef4444'; barrels.forEach(b => rctx.fillRect(b.x*sx-1,b.y*sy-1,2,2));
         rctx.fillStyle='#a3e635'; nests.forEach(n => rctx.fillRect(n.x*sx-2,n.y*sy-2,4,4));
         rctx.fillStyle='#4ade80'; spiders.forEach(s => rctx.fillRect(s.x*sx-1,s.y*sy-1,2,2));
@@ -1230,7 +1238,7 @@
     function renderShop() {
       $('menuMoney').textContent = state.money;
       $('shopMoney').textContent = state.money;
-      $('shopPlayBtn').textContent = t(state.screen==='victory' ? (state.mode!=='campaign'||state.selectedSector===SECTORS.length?'toMenu':'next') : 'play');
+      $('shopPlayBtn').textContent = t(state.screen==='victory' ? (state.selectedSector===SECTORS.length?'toMenu':'next') : 'play');
       document.querySelectorAll('[data-stab]').forEach(el=>el.classList.toggle('selected-tab', el.dataset.stab===state.shopTab));
       const body = document.getElementById('shopBody');
       if (state.shopTab==='weapons') {
@@ -1292,7 +1300,7 @@
       const hp = player ? Math.max(0, Math.round(player.hp)) : maxHpCalc(), mhp = player ? player.maxHp : maxHpCalc();
       document.getElementById('hpFill').style.width = `${Math.min(100,(hp/mhp)*100)}%`;
       document.getElementById('hpText').textContent = hp;
-      document.getElementById('hudStage').textContent = state.mode==='campaign' ? 'S'+state.selectedSector : state.mode==='survival'?t('wave')[0]+state.wave:'◆';
+      document.getElementById('hudStage').textContent = endless?'∞'+state.wave:'S'+state.selectedSector;
       document.getElementById('hudLeft').textContent = run?objectiveLeft():0;
       document.getElementById('hudMoney').textContent = state.money + (state.screen==='playing'?state.runMoney:0);
       document.getElementById('menuMoney').textContent = state.money;
@@ -1386,7 +1394,7 @@
       AdManager.maybeShowInt(fn);
     }
     function nextSector() {
-      if(state.mode!=='campaign'||state.selectedSector>=SECTORS.length) return toBase();
+      if(state.selectedSector>=SECTORS.length) return toBase();
       state.selectedSector++;
       renderSectorPicker();
       startGame();
@@ -1426,7 +1434,7 @@
     $('openLeadersBtn').onclick=()=>openPanel('leadersOverlay','openLeadersBtn');
     $('closeLeadersBtn').onclick=$('homeBtn').onclick;
     $('closeShopBtn').onclick=()=>state.screen==='menu'?$('homeBtn').click():closePanels();
-    $('modeCampaignBtn').onclick=()=>{state.mode='campaign';renderSectorPicker();save();};
+    $('modeCampaignBtn').onclick=()=>{selectRoute('campaign');renderSectorPicker();save();};
     $('modeSurvivalBtn').onclick=()=>openHub('modes');
     $('nightmareBtn').onclick=()=>{
       state.nightmare=!state.nightmare;
